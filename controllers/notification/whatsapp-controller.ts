@@ -5,6 +5,7 @@ import { generateAIResponse } from '../../services/gemini-service.js';
 import { answerEnrollmentMessage } from '../../services/BotEnrollment/index.js';
 import { getWhatsAppFixedReply } from '../../services/BotReplyPolicy/index.js';
 import { processBotWebhookMessage } from '../../services/BotWebhookEvent/index.js';
+import { isBotPaused } from '../../services/ConversationControl/index.js';
 import { sendWhatsAppMessage } from '../../services/whatsapp-official-service.js';
 import ConversationMessage from '../../models/ConversationMessage.js';
 import { logger } from '../../services/logger.js';
@@ -63,6 +64,13 @@ export const handleWebhook = async (req: Request, res: Response) => {
               
                 if (message.type === 'button' && message.button) {
                   const buttonText = message.button.text;
+                  // Queda en el panel como entrante: con el bot pausado es lo único que ve el admin.
+                  await ConversationMessage.updateOne(
+                    { platform: 'whatsapp', externalMessageId: message.id },
+                    { $setOnInsert: { platform_id: from, body: `[Botón] ${buttonText}`, direction: 'inbound', status: 'delivered' } },
+                    { upsert: true },
+                  );
+                  if (await isBotPaused('whatsapp', from)) return;
                 
                   if (buttonText === 'Copiar CVU') {
                     await handleCvuCopy(from);
@@ -84,17 +92,19 @@ export const handleWebhook = async (req: Request, res: Response) => {
                     { upsert: true },
                   );
 
+                  // Una persona atiende el chat: el mensaje queda sin leer en el panel y el bot no responde.
+                  if (await isBotPaused('whatsapp', from)) return;
+
                   const enrollmentAnswer = await answerEnrollmentMessage('whatsapp', from, textBody);
                   if (enrollmentAnswer) {
                     const sent = await sendWhatsAppMessage(from, enrollmentAnswer);
                     if (!sent) throw new Error('No se pudo entregar la respuesta de inscripción por WhatsApp');
-                    await ConversationMessage.create({ platform: 'whatsapp', platform_id: from, body: enrollmentAnswer, direction: 'outbound', status: 'sent' });
                     return;
                   }
 
                   const fixedReply = await getWhatsAppFixedReply(textBody);
                   if (fixedReply) {
-                    const sent = await sendWhatsAppMessage(from, fixedReply, from);
+                    const sent = await sendWhatsAppMessage(from, fixedReply);
                     if (!sent) throw new Error('No se pudo entregar la respuesta fija por WhatsApp');
                     return;
                   }
@@ -110,10 +120,11 @@ export const handleWebhook = async (req: Request, res: Response) => {
                   }
                 
                   const aiResponse = await generateAIResponse(textBody, from, 'whatsapp');
+                  // Gemini tarda unos segundos: si en ese tiempo alguien tomó el chat, no se le pisa.
+                  if (await isBotPaused('whatsapp', from)) return;
                   const sent = await sendWhatsAppMessage(from, aiResponse);
 
                   if (!sent) throw new Error('No se pudo entregar la respuesta de Gemini por WhatsApp');
-                  await ConversationMessage.create({ platform: 'whatsapp', platform_id: from, body: aiResponse, direction: 'outbound', status: 'sent' });
                 }
               });
             }

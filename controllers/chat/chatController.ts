@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import ConversationMessage from '../../models/ConversationMessage.js';
 import { sendWhatsAppMessage } from '../../services/whatsapp-official-service.js';
 import { sendInstagramMessage } from '../../services/instagram/instagram-official-service.js';
+import { takeControl } from '../../services/ConversationControl/index.js';
 
 export const getChats = async (req: Request, res: Response) => {
   try {
@@ -35,11 +36,14 @@ export const getMessagesByPlatform = async (req: Request, res: Response) => {
   try {
     const { platform, platform_id } = req.params;
     
-    // Al obtener los mensajes de un chat, marcamos los mensajes entrantes como leídos
-    await ConversationMessage.updateMany(
-      { platform, platform_id, direction: 'inbound', isAdminRead: false },
-      { $set: { isAdminRead: true } }
-    );
+    // Al abrir un chat marcamos los entrantes como leídos; el refresco en segundo plano del admin
+    // (`?markRead=false`) no, para que un mensaje que nadie miró siga contando como sin leer.
+    if (req.query.markRead !== 'false') {
+      await ConversationMessage.updateMany(
+        { platform, platform_id, direction: 'inbound', isAdminRead: false },
+        { $set: { isAdminRead: true } }
+      );
+    }
 
     const messages = await ConversationMessage.find({ platform, platform_id }).sort({ timestamp: 1 });
     res.json(messages);
@@ -69,8 +73,13 @@ export const sendMessage = async (req: Request, res: Response) => {
     let sent = true;
     
     if (platform === 'whatsapp') {
+      // Responder a mano toma el chat antes de enviar: una respuesta de Gemini en curso ya no sale.
+      await takeControl('whatsapp', platform_id as string);
       console.log(`[Admin Hub] Enviando respuesta manual por WhatsApp a ${platform_id}...`);
       sent = await sendWhatsAppMessage(platform_id as string, body);
+      if (!sent) return res.status(500).json({ error: 'No se pudo enviar el mensaje por whatsapp' });
+      // `sendWhatsAppMessage` ya guardó el saliente en esta conversación; el admin vuelve a leer el chat.
+      return res.status(201).json({ sent: true });
     } else if (platform === 'instagram') {
       console.log(`[Admin Hub] Enviando respuesta manual por Instagram a ${platform_id}...`);
       sent = await sendInstagramMessage(platform_id as string, body, true);
