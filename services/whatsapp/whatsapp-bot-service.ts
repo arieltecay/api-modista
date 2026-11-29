@@ -1,5 +1,4 @@
 import { sendWhatsAppMessage } from '../whatsapp-official-service.js';
-import ConversationMessage from '../../models/ConversationMessage.js';
 
 export interface WhatsAppResponse {
   sent: boolean;
@@ -18,17 +17,6 @@ mica.menta
 Una vez que realices el pago, por favor enviame el comprobante por acá para darte el alta. ¡Muchas gracias!`;
 
   const sent = await sendWhatsAppMessage(from, paymentInfo);
-  
-  if (sent) {
-    await ConversationMessage.create({ 
-      platform: 'whatsapp', 
-      platform_id: from, 
-      body: paymentInfo, 
-      direction: 'outbound', 
-      status: 'sent' 
-    });
-  }
-
   return { sent, message: paymentInfo };
 };
 
@@ -42,17 +30,6 @@ Estamos verificando tu pago ahora mismo. En breve vas a recibir:
 ¡Gracias por tu paciencia!`;
 
   const sent = await sendWhatsAppMessage(from, confirmationResponse);
-  
-  if (sent) {
-    await ConversationMessage.create({ 
-      platform: 'whatsapp', 
-      platform_id: from, 
-      body: confirmationResponse, 
-      direction: 'outbound', 
-      status: 'sent' 
-    });
-  }
-
   return { sent, message: confirmationResponse };
 };
 

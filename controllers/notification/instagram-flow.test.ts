@@ -5,6 +5,7 @@ import axios from 'axios';
 import type { Request, Response } from 'express';
 import { sendInstagramMessage } from '../../services/instagram/instagram-official-service.js';
 import { handleWebhook } from './instagram-controller.js';
+import { sendMessage } from '../chat/chatController.js';
 import BotInstruction from '../../models/BotInstruction.js';
 import BotWebhookEvent from '../../models/BotWebhookEvent/index.js';
 import ConversationMessage from '../../models/ConversationMessage.js';
@@ -565,4 +566,17 @@ test('an unmatched message never sends a fixed reply', async () => {
   await receiveDm('m-fixed-none', 'Hola');
   await comment(commentValue({ text: 'Qué lindo' }));
   assert.equal(network.graph.length + network.gemini.length, 0);
+});
+
+test('a manual Instagram reply is stored as the team and Gemini reads it that way', async () => {
+  await addBlock({ title: 'Camisas', content: 'Cursos de camisas' });
+  await receiveDm('m-team-1', 'Hola');
+  const res = { status() { return res; }, json() { return res; } } as unknown as Response;
+  await sendMessage({ params: { platform: 'instagram', platform_id: 'ig-customer' }, body: { body: 'Hola, soy Mica: te paso fechas' } } as unknown as Request, res);
+
+  assert.equal((await ConversationMessage.findOne({ body: 'Hola, soy Mica: te paso fechas' }).lean())?.author, 'admin');
+
+  await receiveDm('m-team-2', 'Y la camisa cuánto sale?');
+  const prompt = JSON.stringify(network.gemini[network.gemini.length - 1]);
+  assert.match(prompt, /Asesora del equipo: Hola, soy Mica: te paso fechas/);
 });

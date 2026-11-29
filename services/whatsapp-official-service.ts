@@ -1,25 +1,22 @@
 import axios from 'axios';
 import ConversationMessage from '../models/ConversationMessage.js';
+import { toWhatsAppNumber } from '../utils/whatsappNumber.js';
 
 /**
- * WhatsApp Official Service (Meta Cloud API)
+ * WhatsApp Official Service (Meta Cloud API).
+ * Guarda el saliente en la conversación `to` tal como llegó (el `from` de Meta), no en el número formateado:
+ * los que llaman no deben volver a guardarlo.
  */
-export const sendWhatsAppMessage = async (to: string, message: string, conversationId?: string): Promise<boolean> => {
+export const sendWhatsAppMessage = async (to: string, message: string, options: { author?: 'admin' } = {}): Promise<boolean> => {
   const ACCESS_TOKEN = process.env.META_ACCESS_TOKEN;
   const PHONE_NUMBER_ID = process.env.META_PHONE_NUMBER_ID;
-  
+
   if (!ACCESS_TOKEN || !PHONE_NUMBER_ID) {
     console.error('[WhatsApp Error] Credentials missing in environment variables');
     return false;
   }
 
-  // Sanitizar número de Argentina para ruteo internacional (54 + código area + número)
-  // Meta Cloud API no acepta el '9' (móvil) después del '54' para Argentina.
-  // Ejemplo: 549381... -> 54381...
-  let formattedTo = to.replace(/\D/g, ''); // Quitar cualquier cosa que no sea número
-  if (formattedTo.startsWith('549')) {
-    formattedTo = '54' + formattedTo.substring(3);
-  }
+  const formattedTo = toWhatsAppNumber(to);
 
   const API_URL = `https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`;
 
@@ -50,7 +47,8 @@ export const sendWhatsAppMessage = async (to: string, message: string, conversat
     try {
       await ConversationMessage.create({
         platform: 'whatsapp',
-        platform_id: conversationId ?? formattedTo,
+        platform_id: to,
+        author: options.author,
         body: message,
         direction: 'outbound',
         status: 'sent',
@@ -155,11 +153,7 @@ export const sendWhatsAppTemplate = async (to: string, templateName: string, com
 
   const API_URL = `https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`;
 
-  // Sanitizar número de Argentina
-  let formattedTo = to.replace(/\D/g, ''); 
-  if (formattedTo.startsWith('549')) {
-    formattedTo = '54' + formattedTo.substring(3);
-  }
+  const formattedTo = toWhatsAppNumber(to);
 
   try {
     const response = await axios.post(

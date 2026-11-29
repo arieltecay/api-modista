@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+- Mila distingue en el historial las respuestas manuales del equipo ("Asesora del equipo") de las suyas y no las contradice; WhatsApp e Instagram.
+- WhatsApp: responder a mano desde el admin silencia al bot en ese chat por 12 h (se renueva con cada respuesta; se puede tomar o devolver con `PUT /api/chat/whatsapp/:id/control`). Las respuestas del bot ya no se guardan dos veces ni crean chats fantasma `54…`. Enviar mensajes desde el admin ahora exige rol admin.
 - Seguridad: `POST /api/auth/register` ahora exige una admin logueada; antes cualquiera podía crearse una cuenta, incluso con rol admin.
 - La verificación opcional de consentimiento publicitario ya no bloquea la inscripción si falla, y los rechazos se registran por etapa sin datos personales.
 - La confirmación de inscripción incluye un enlace de reintento si Mercado Pago no generó checkout, y los logs muestran el estado del correo.
