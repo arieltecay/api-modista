@@ -72,3 +72,13 @@ export interface ExportInscriptionsQuery {
   turnoFilter?: string;
   excludeWorkshops?: string; // 'true' | 'false'
 }
+
+/** What a create-inscription handler knows when it answers; becomes an enrollment.result line. */
+export interface EnrollmentOutcome {
+  status: number;
+  stage: string;
+  inscriptionId?: unknown;
+  /** Business message (fixed server text); never set for unexpected errors. */
+  reason?: string;
+  errorName?: string;
+}

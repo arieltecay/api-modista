@@ -11,6 +11,7 @@ import { claimSeat, mercadoPagoExpiration, newReservationEnd } from '../Coupons/
 import { couponNotValidError, priceInscription } from './couponPricing.js';
 import { publicInscriptionView, repriceExistingInscription } from './repricing.js';
 import { confirmationPaymentLink } from './confirmationPaymentLink.js';
+import { ENROLLMENT_CHECKOUT_EVENT } from '../EnrollmentLogs/index.js';
 
 const getFrontendUrl = (): string => {
   if (process.env.FRONTEND_URL) return process.env.FRONTEND_URL.replace(/\/+$/, '');
@@ -61,7 +62,9 @@ const buildInscriptionCapiContext = (
 };
 
 export const createInscription = async (body: InscriptionBody): Promise<CreateInscriptionResult> => {
+  const startedAt = Date.now();
   const validation = await validateInscriptionData(body);
+  const validationMs = Date.now() - startedAt;
 
   if (!validation.valid) {
     const err = new Error(validation.error.message) as Error & { statusCode: number };
@@ -171,6 +174,7 @@ export const createInscription = async (body: InscriptionBody): Promise<CreateIn
   let activePaymentLink: string | null = hasCoupon ? null : validation.resolvedCourse!.mpPaymentLink || null;
 
   // Cursos gratuitos (price <= 0) no generan checkout de MP.
+  const mercadoPagoStartedAt = Date.now();
   if (isMercadoPagoConfigured() && coursePrice > 0) {
     try {
       const frontendUrl = getFrontendUrl();
@@ -222,6 +226,8 @@ export const createInscription = async (body: InscriptionBody): Promise<CreateIn
     logger.warn('[createInscription] MP no configurado, usando course.mpPaymentLink como fallback');
   }
 
+  const mercadoPagoMs = Date.now() - mercadoPagoStartedAt;
+
   if (coursePrice > 0 && !mpInitPoint && !activePaymentLink) {
     logger.warn('[createInscription] Checkout unavailable; retry link provided', { inscriptionId, courseId: inscription.courseId });
   }
@@ -267,19 +273,26 @@ export const createInscription = async (body: InscriptionBody): Promise<CreateIn
 
   // Esperamos los side-effects hasta 4s para no degradar la UX. Si SMTP sigue
   // pendiente al responder, el log deja visible que ese correo no está garantizado.
+  const sideEffectsStartedAt = Date.now();
   await Promise.race([
     Promise.allSettled([capiPromise, emailPromise]),
     sleep(4000),
   ]);
+  const sideEffectsMs = Date.now() - sideEffectsStartedAt;
   if (!emailSettled) {
     logger.warn('[createInscription] Confirmation email still pending at response cutoff', { inscriptionId });
   }
   logger.info('[createInscription] Checkout response', {
+    event: ENROLLMENT_CHECKOUT_EVENT,
     inscriptionId,
     courseId: inscription.courseId,
     hasDynamicPreference: Boolean(mpInitPoint),
     hasStaticPaymentLink: Boolean(activePaymentLink),
     emailSettled,
+    validationMs,
+    mercadoPagoMs,
+    sideEffectsMs,
+    totalMs: Date.now() - startedAt,
   });
 
   return {

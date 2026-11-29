@@ -28,6 +28,7 @@ import acquisitionReportsRoutes from './admin/acquisition.js';
 import invoicesRoutes from './invoices/index.js';
 import invoicesCronRoutes from './invoices/cron.js';
 import couponsRoutes from './Coupons/index.js';
+import diagnosticsRoutes from './Diagnostics/index.js';
 
 // Rate limiter para endpoints públicos (lectura)
 const publicLimiter = rateLimit({
@@ -51,6 +52,7 @@ router.use('/inscriptions', inscriptionsRoutes);
 router.use('/workshop-inscriptions', workshopInscriptionsRoutes);
 router.use('/funnel', funnelRoutes);
 router.use('/acquisition', acquisitionRoutes);
+router.use('/diagnostics', diagnosticsRoutes);
 
 // Módulo de Upload (genérico para todos los recursos)
 router.use('/upload', uploadRoutes);

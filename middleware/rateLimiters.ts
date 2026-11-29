@@ -1,5 +1,7 @@
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import { isIP } from 'node:net';
 import { MongoRateLimitStore } from './mongoRateLimitStore.js';
+import { respondEnrollmentLimited } from './enrollmentLimit.js';
 
 /**
  * Rate limiters para endpoints públicos de escritura.
@@ -27,6 +29,8 @@ export const inscriptionLimiter = rateLimit({
         success: false,
         message: 'Demasiados intentos de inscripción. Esperá unos minutos y volvé a intentar.',
     },
+    // El primer 429 de cada IP y ventana queda en Axiom como enrollment.result (CGNAT: varias personas comparten IP).
+    handler: respondEnrollmentLimited,
 });
 
 // Telemetría del funnel: cada sesión genera ~10-15 eventos. 300/15min cubre
@@ -92,4 +96,29 @@ export const couponAvailabilityLimiter = rateLimit({
     store: new MongoRateLimitStore({ prefix: 'coupon-availability' }),
     passOnStoreError: true,
     message: { success: false, message: 'Demasiadas solicitudes, esperá unos minutos' },
+});
+
+// Errores de inscripción reportados por el navegador. Llegan por el relay de Cloudflare, así que la IP
+// de la persona viaja en `x-client-ip`: sin eso todas compartirían el contador de la IP del relay.
+export const diagnosticsLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+        const relayed = req.get('x-client-ip');
+        return ipKeyGenerator(relayed && isIP(relayed) ? relayed : req.ip || '');
+    },
+    message: { success: false, message: 'Demasiadas solicitudes' },
+});
+
+// `x-client-ip` se puede falsear llamando directo a la API: este tope por instancia, igual para todos,
+// acota cuánto puede llegar a Axiom aunque roten la IP.
+export const diagnosticsGlobalLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 300,
+    standardHeaders: false,
+    legacyHeaders: false,
+    keyGenerator: () => 'diagnostics-global',
+    message: { success: false, message: 'Demasiadas solicitudes' },
 });

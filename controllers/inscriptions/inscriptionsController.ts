@@ -4,6 +4,9 @@ import Inscription from '../../models/Inscription.js';
 import Turno from '../../models/Turno.js';
 import Course from '../../models/Course.js';
 import { logError, logger } from '../../services/logger.js';
+import { readAttemptId, recordEnrollmentResult } from '../../services/EnrollmentLogs/index.js';
+import type { EnrollmentEndpoint } from '../../services/EnrollmentLogs/types.js';
+import type { EnrollmentOutcome } from './types.js';
 import { sendDepositEmail } from '../../services/emailServices.js';
 import { sendWhatsAppTemplate } from '../../services/whatsapp-official-service.js';
 import ExcelJS from 'exceljs';
@@ -27,6 +30,32 @@ const getHeaderString = (header: string | string[] | undefined): string | undefi
   return header;
 };
 
+/** Logs the enrollment.result line for this request (see services/EnrollmentLogs). */
+const recordEnrollment = (
+  endpoint: EnrollmentEndpoint,
+  startedAt: number,
+  body: unknown,
+  outcome: EnrollmentOutcome,
+): Promise<void> =>
+  recordEnrollmentResult({
+    endpoint,
+    ...outcome,
+    durationMs: Date.now() - startedAt,
+    attemptId: readAttemptId((body as { enrollmentAttemptId?: unknown } | undefined)?.enrollmentAttemptId),
+    inscriptionId: outcome.inscriptionId ? String(outcome.inscriptionId) : undefined,
+  });
+
+/** Failures carry their message only when it is a fixed business text (statusCode set); otherwise only the class. */
+const failureOutcome = (error: unknown, statusCode: number, stage: string): EnrollmentOutcome => {
+  const isBusinessError = error instanceof Error && Boolean((error as { statusCode?: unknown }).statusCode);
+  return {
+    status: statusCode,
+    stage,
+    reason: isBusinessError ? (error as Error).message : undefined,
+    errorName: error instanceof Error ? error.name : 'UnknownError',
+  };
+};
+
 // --- Controlador ---
 
 // @desc    Crear una nueva inscripción
@@ -34,8 +63,10 @@ const getHeaderString = (header: string | string[] | undefined): string | undefi
 // @access  Public
 export const createInscription = async (req: Request<{}, {}, CreateInscriptionBody>, res: Response) => {
   let stage = 'consent';
+  const startedAt = Date.now();
   try {
     if (isHoneypotTriggered(req.body)) {
+      await recordEnrollment('course', startedAt, req.body, { status: 201, stage: 'honeypot' });
       return respondFakeSuccess(res);
     }
 
@@ -68,13 +99,12 @@ export const createInscription = async (req: Request<{}, {}, CreateInscriptionBo
       clientUserAgent,
       eventSourceUrl
     });
+    await recordEnrollment('course', startedAt, req.body, { status: 201, stage: 'done', inscriptionId: (result.data as { _id?: unknown } | null)?._id });
     res.status(201).json(result);
   } catch (error: any) {
     const statusCode = error.statusCode || 500;
     const message = error.message || 'Error del servidor';
-    logger.warn('[createInscription] Enrollment request rejected', {
-      endpoint: 'course', stage, statusCode, errorName: error instanceof Error ? error.name : 'UnknownError',
-    });
+    await recordEnrollment('course', startedAt, req.body, failureOutcome(error, statusCode, stage));
     
     if (statusCode === 409) {
       return res.status(409).json({ success: false, message });
@@ -89,8 +119,10 @@ export const createInscription = async (req: Request<{}, {}, CreateInscriptionBo
 // @access  Public
 export const createLandingInscription = async (req: Request<{}, {}, CreateLandingInscriptionBody>, res: Response) => {
   let stage = 'consent';
+  const startedAt = Date.now();
   try {
     if (isHoneypotTriggered(req.body)) {
+      await recordEnrollment('landing', startedAt, req.body, { status: 201, stage: 'honeypot' });
       return respondFakeSuccess(res);
     }
 
@@ -135,13 +167,12 @@ export const createLandingInscription = async (req: Request<{}, {}, CreateLandin
 
     stage = 'create';
     const result = await createInscriptionService(inscriptionData);
+    await recordEnrollment('landing', startedAt, req.body, { status: 201, stage: 'done', inscriptionId: (result.data as { _id?: unknown } | null)?._id });
     res.status(201).json(result);
   } catch (error: any) {
     const statusCode = error.statusCode || 500;
     const message = error.message || 'Error del servidor';
-    logger.warn('[createInscription] Enrollment request rejected', {
-      endpoint: 'landing', stage, statusCode, errorName: error instanceof Error ? error.name : 'UnknownError',
-    });
+    await recordEnrollment('landing', startedAt, req.body, failureOutcome(error, statusCode, stage));
     
     if (statusCode === 409) {
       return res.status(409).json({ success: false, message });
