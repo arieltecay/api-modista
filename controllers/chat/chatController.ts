@@ -76,7 +76,7 @@ export const sendMessage = async (req: Request, res: Response) => {
       // Responder a mano toma el chat antes de enviar: una respuesta de Gemini en curso ya no sale.
       await takeControl('whatsapp', platform_id as string);
       console.log(`[Admin Hub] Enviando respuesta manual por WhatsApp a ${platform_id}...`);
-      sent = await sendWhatsAppMessage(platform_id as string, body);
+      sent = await sendWhatsAppMessage(platform_id as string, body, { author: 'admin' });
       if (!sent) return res.status(500).json({ error: 'No se pudo enviar el mensaje por whatsapp' });
       // `sendWhatsAppMessage` ya guardó el saliente en esta conversación; el admin vuelve a leer el chat.
       return res.status(201).json({ sent: true });
@@ -90,6 +90,7 @@ export const sendMessage = async (req: Request, res: Response) => {
         platform, 
         platform_id, 
         body, 
+        author: 'admin',
         direction: 'outbound', 
         status: 'sent' 
       });

@@ -7,6 +7,8 @@ export interface IConversationMessage extends Document {
   /** Ausente = mensaje directo. `comment` = comentario público; `private_reply` = respuesta privada a un comentario. */
   kind?: 'comment' | 'private_reply';
   commentId?: string;
+  /** `admin` = respuesta manual del equipo. Ausente en un saliente = Mila (o anterior a este campo). */
+  author?: 'admin';
   body: string;
   direction: 'inbound' | 'outbound';
   status: 'sent' | 'delivered' | 'read' | 'failed';
@@ -20,6 +22,7 @@ const ConversationMessageSchema: Schema = new Schema({
   externalMessageId: { type: String },
   kind: { type: String, enum: ['comment', 'private_reply'] },
   commentId: { type: String },
+  author: { type: String, enum: ['admin'] },
   body: { type: String, required: true },
   direction: { type: String, enum: ['inbound', 'outbound'], required: true },
   status: { type: String, enum: ['sent', 'delivered', 'read', 'failed'], default: 'sent' },
