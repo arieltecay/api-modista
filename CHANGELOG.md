@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Logs de inscripción en Axiom: cada envío queda como `enrollment.result` (código, etapa y tiempos; el primer 429 de cada IP y ventana) y los errores del navegador llegan por `POST /api/diagnostics/enrollment`. Solo estos logs esperan a salir hacia Axiom; el resto de las rutas sigue igual.
 - Mila distingue en el historial las respuestas manuales del equipo ("Asesora del equipo") de las suyas y no las contradice; WhatsApp e Instagram.
 - WhatsApp: responder a mano desde el admin silencia al bot en ese chat por 12 h (se renueva con cada respuesta; se puede tomar o devolver con `PUT /api/chat/whatsapp/:id/control`). Las respuestas del bot ya no se guardan dos veces ni crean chats fantasma `54…`. Enviar mensajes desde el admin ahora exige rol admin.
 - Seguridad: `POST /api/auth/register` ahora exige una admin logueada; antes cualquiera podía crearse una cuenta, incluso con rol admin.

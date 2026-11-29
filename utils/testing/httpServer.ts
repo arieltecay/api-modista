@@ -13,6 +13,8 @@ export interface TestServer {
   get: (path: string, headers?: Record<string, string>) => Promise<TestResponse>;
   post: (path: string, body: unknown, headers?: Record<string, string>) => Promise<TestResponse>;
   patch: (path: string, body: unknown, headers?: Record<string, string>) => Promise<TestResponse>;
+  /** Sends `text` as is, with `content-type: text/plain` (what `navigator.sendBeacon` sends for a string). */
+  postText: (path: string, text: string) => Promise<TestResponse>;
   close: () => Promise<void>;
 }
 
@@ -27,11 +29,11 @@ export const startTestServer = async (mount: (app: Express) => void): Promise<Te
   });
   const { port } = server.address() as AddressInfo;
 
-  const send = async (method: string, path: string, headers: Record<string, string>, body?: unknown) => {
+  const send = async (method: string, path: string, headers: Record<string, string>, body?: unknown, raw?: string) => {
     const response = await fetch(`http://127.0.0.1:${port}${path}`, {
       method,
-      headers: { 'content-type': 'application/json', ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { 'content-type': raw === undefined ? 'application/json' : 'text/plain;charset=UTF-8', ...headers },
+      body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
     });
     const text = await response.text();
     const isJson = response.headers.get('content-type')?.includes('application/json');
@@ -42,6 +44,7 @@ export const startTestServer = async (mount: (app: Express) => void): Promise<Te
     get: (path, headers = {}) => send('GET', path, headers),
     post: (path, body, headers = {}) => send('POST', path, headers, body),
     patch: (path, body, headers = {}) => send('PATCH', path, headers, body),
+    postText: (path, text) => send('POST', path, {}, undefined, text),
     close: () =>
       new Promise((resolve) => {
         server.closeAllConnections();
