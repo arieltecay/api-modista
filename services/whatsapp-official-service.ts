@@ -7,7 +7,7 @@ import { toWhatsAppNumber } from '../utils/whatsappNumber.js';
  * Guarda el saliente en la conversación `to` tal como llegó (el `from` de Meta), no en el número formateado:
  * los que llaman no deben volver a guardarlo.
  */
-export const sendWhatsAppMessage = async (to: string, message: string): Promise<boolean> => {
+export const sendWhatsAppMessage = async (to: string, message: string, options: { author?: 'admin' } = {}): Promise<boolean> => {
   const ACCESS_TOKEN = process.env.META_ACCESS_TOKEN;
   const PHONE_NUMBER_ID = process.env.META_PHONE_NUMBER_ID;
 
@@ -48,6 +48,7 @@ export const sendWhatsAppMessage = async (to: string, message: string): Promise<
       await ConversationMessage.create({
         platform: 'whatsapp',
         platform_id: to,
+        author: options.author,
         body: message,
         direction: 'outbound',
         status: 'sent',
