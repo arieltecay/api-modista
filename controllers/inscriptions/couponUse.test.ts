@@ -89,3 +89,33 @@ test('an inscription without coupon is marked paid by hand exactly as before', a
   assert.equal(out.status, 200);
   assert.equal((await Inscription.findById(inscription._id))?.paymentStatus, 'paid');
 });
+
+test('PAGÓ records the confirmed transfer once and reports invoicing separately', async () => {
+  const inscription = await Inscription.create({
+    nombre: 'Ana', apellido: 'Paz', email: 'ana@example.com', celular: '3815551235',
+    courseId: 'course-uuid', courseTitle: 'Curso', coursePrice: 20900, depositAmount: 5000, paymentStatus: 'partial',
+  });
+  const id = String(inscription._id);
+  const previousCert = process.env.ARCA_CERT_B64;
+  process.env.ARCA_CERT_B64 = '';
+  try {
+    const first = respond();
+    await controller.updatePaymentStatus({ params: { id }, body: { paymentStatus: 'paid', amount: 15900 } } as never, first.res);
+    assert.equal(first.out.status, 200);
+    const invoice = (first.out.body as { invoice?: { kind: string } }).invoice;
+    assert.equal(invoice?.kind, 'disabled');
+
+    const saved = await Inscription.findById(id);
+    assert.equal(saved?.paymentStatus, 'paid');
+    assert.equal(saved?.depositAmount, 20900);
+    assert.deepEqual(saved?.paymentHistory.map((payment) => payment.amount), [15900]);
+
+    const repeated = respond();
+    await controller.updatePaymentStatus({ params: { id }, body: { paymentStatus: 'paid', amount: 15900 } } as never, repeated.res);
+    assert.equal(repeated.out.status, 409);
+    assert.equal((await Inscription.findById(id))?.paymentHistory.length, 1);
+  } finally {
+    if (previousCert === undefined) delete process.env.ARCA_CERT_B64;
+    else process.env.ARCA_CERT_B64 = previousCert;
+  }
+});

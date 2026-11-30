@@ -63,6 +63,8 @@ export interface UpdateDepositBody {
 
 export interface UpdatePaymentStatusBody {
   paymentStatus: 'pending' | 'paid';
+  /** Confirmed amount received in this transfer. */
+  amount?: number;
 }
 
 export interface ExportInscriptionsQuery {
