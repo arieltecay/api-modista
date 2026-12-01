@@ -22,6 +22,7 @@ import { getClientIpAddress } from '../../utils/clientIpAddress.js';
 import { META_MARKETING_CONSENT_VERSION, isMetaMarketingConsentGranted } from '../../utils/metaMarketingConsent.js';
 import { hasCurrentMetaMarketingConsent } from '../../services/privacy/marketingConsent.js';
 import { enrollmentMarketingConsent } from '../../services/inscriptions/enrollmentConsent.js';
+import { hasFiscalPaymentLock, invoiceStatusesByInscription, issueManualInvoice } from '../../services/invoicing/manual.js';
 
 // --- Helpers ---
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -266,8 +267,9 @@ export const getInscriptions = async (req: Request<{}, {}, {}, GetInscriptionsQu
       populate: 'turnoId'
     });
 
+    const invoiceStatuses = await invoiceStatusesByInscription(result.docs.map((doc: { _id: unknown }) => String(doc._id)));
     res.status(200).json({
-      data: result.docs,
+      data: result.docs.map((doc: { _id: unknown; toJSON: () => object }) => ({ ...doc.toJSON(), invoiceStatus: invoiceStatuses.get(String(doc._id)) ?? null })),
       total: result.totalDocs,
       totalPages: result.totalPages,
       currentPage: result.page,
@@ -390,14 +392,17 @@ export const exportInscriptions = async (req: Request<{}, {}, {}, ExportInscript
 // @access  Private (JWT + Admin role)
 export const updatePaymentStatus = async (req: Request<{ id: string }, {}, UpdatePaymentStatusBody>, res: Response) => {
   const { id } = req.params;
-  const { paymentStatus } = req.body;
+  const { paymentStatus, amount } = req.body;
 
   if (!['pending', 'paid'].includes(paymentStatus)) {
     return res.status(400).json({ message: 'Estado de pago inválido.' });
   }
+  if (paymentStatus === 'paid' && amount !== undefined && (!Number.isFinite(amount) || amount <= 0 || Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001)) {
+    return res.status(400).json({ message: 'Ingresá un importe recibido válido.' });
+  }
 
   try {
-    const inscription = await Inscription.findById(id);
+    let inscription = await Inscription.findById(id);
 
     if (!inscription) {
       return res.status(404).json({ message: 'Inscripción no encontrada.' });
@@ -405,24 +410,54 @@ export const updatePaymentStatus = async (req: Request<{ id: string }, {}, Updat
 
     // Solo actuar si hay un cambio de estado
     const wasAlreadyPaid = inscription.paymentStatus === 'paid';
-    if (inscription.paymentStatus !== paymentStatus) {
+    if (paymentStatus === 'paid' && wasAlreadyPaid && amount !== undefined) {
+      return res.status(409).json({ message: 'El pago ya fue confirmado. Actualizá la lista antes de continuar.' });
+    }
+    if (paymentStatus === 'pending' && await hasFiscalPaymentLock(id, inscription.paymentStatus, inscription.paymentSource)) {
+      return res.status(409).json({ message: 'Este pago confirmado no puede volver a pendiente desde esta pantalla; revisá el pago y su comprobante fiscal.' });
+    }
+    if (paymentStatus === 'paid' && !wasAlreadyPaid) {
+      let reservedTurnoId: typeof inscription.turnoId;
+      if (inscription.turnoId && !inscription.isReserved) {
+        const turno = await Turno.findById(inscription.turnoId);
+        if (turno) {
+          const reserved = await Turno.findOneAndUpdate(
+            { _id: inscription.turnoId, $expr: { $lt: ['$cuposInscriptos', '$cupoMaximo'] } },
+            { $inc: { cuposInscriptos: 1 } },
+          );
+          if (!reserved) return res.status(400).json({ success: false, message: 'No se puede confirmar el pago: el turno ya no tiene cupos.' });
+          reservedTurnoId = inscription.turnoId;
+        }
+      }
+      const now = new Date();
+      const update = amount === undefined
+        ? { $set: { paymentStatus: 'paid', paymentDate: now, paymentSource: 'manual', ...(reservedTurnoId ? { isReserved: true } : {}) } }
+        : {
+            $set: { paymentStatus: 'paid', paymentDate: now, paymentSource: 'manual', depositDate: now, ...(reservedTurnoId ? { isReserved: true } : {}) },
+            $inc: { depositAmount: amount },
+            $push: { paymentHistory: { amount, date: now, paymentMethod: 'transferencia', notes: 'Pago confirmado por administración' } },
+          };
+      const expectedState = {
+        _id: id,
+        paymentStatus: inscription.paymentStatus,
+        isReserved: inscription.isReserved ? true : { $ne: true },
+        turnoId: inscription.turnoId ?? null,
+      };
+      let claimed;
+      try {
+        claimed = await Inscription.findOneAndUpdate(expectedState, update, { new: true });
+      } catch (error) {
+        if (reservedTurnoId) await Turno.findByIdAndUpdate(reservedTurnoId, { $inc: { cuposInscriptos: -1 } });
+        throw error;
+      }
+      if (!claimed) {
+        if (reservedTurnoId) await Turno.findByIdAndUpdate(reservedTurnoId, { $inc: { cuposInscriptos: -1 } });
+        return res.status(409).json({ message: 'El pago ya fue confirmado. Actualizá la lista antes de continuar.' });
+      }
+      inscription = claimed;
+    }
+    if (inscription.paymentStatus !== paymentStatus || (paymentStatus === 'paid' && !wasAlreadyPaid)) {
         if (paymentStatus === 'paid') {
-            // Manejo de Cupos al pagar
-            if (inscription.turnoId && !inscription.isReserved) {
-                const turno = await Turno.findById(inscription.turnoId);
-                if (turno) {
-                    if (turno.cuposInscriptos >= turno.cupoMaximo) {
-                        return res.status(400).json({
-                            success: false,
-                            message: 'No se puede marcar como pagado: El turno ya ha alcanzado su cupo máximo.'
-                        });
-                    }
-                    // Incrementar cupo
-                    await Turno.findByIdAndUpdate(inscription.turnoId, { $inc: { cuposInscriptos: 1 } });
-                    inscription.isReserved = true;
-                }
-            }
-
             // --- Side-effects solo en transición a 'paid' ---
             // Si ya estaba paid (webhook previo) y el admin re-marca, no re-disparar CAPI/WhatsApp.
             if (!wasAlreadyPaid) {
@@ -525,7 +560,7 @@ export const updatePaymentStatus = async (req: Request<{ id: string }, {}, Updat
     }
 
     inscription.paymentStatus = paymentStatus;
-    inscription.paymentDate = paymentStatus === 'paid' ? new Date() : undefined;
+    inscription.paymentDate = paymentStatus === 'paid' ? inscription.paymentDate ?? new Date() : undefined;
     // Marcamos como 'manual' SOLO en transición a 'paid' (no en paid→pending, ni cuando ya estaba paid).
     // Si ya estaba paid y se vuelve a marcar paid, no re-marcamos (mantiene el source original).
     if (paymentStatus === 'paid' && !wasAlreadyPaid) {
@@ -534,10 +569,15 @@ export const updatePaymentStatus = async (req: Request<{ id: string }, {}, Updat
     await inscription.save();
     // Un pago marcado a mano también consume el cupón (idempotente).
     if (inscription.paymentStatus === 'paid') await tryConfirmCouponUse(id);
+    const invoice = paymentStatus === 'paid' && !wasAlreadyPaid && amount !== undefined && inscription.paymentSource === 'manual'
+      ? await issueManualInvoice(id)
+      : undefined;
 
     res.status(200).json({
       success: true,
       data: inscription,
+      invoice,
+      transitioned: paymentStatus === 'paid' && !wasAlreadyPaid,
       message: `Estado actualizado a ${paymentStatus}`
     });
   } catch (error) {
@@ -552,6 +592,7 @@ export const updatePaymentStatus = async (req: Request<{ id: string }, {}, Updat
 export const updateDeposit = async (req: Request<{ id: string }, {}, UpdateDepositBody>, res: Response) => {
   const { id } = req.params;
   const { depositAmount } = req.body;
+  let reservedTurnoId: mongoose.Types.ObjectId | undefined;
 
   if (depositAmount <= 0) {
     return res.status(400).json({ success: false, message: 'La seña debe ser mayor a cero.' });
@@ -563,6 +604,11 @@ export const updateDeposit = async (req: Request<{ id: string }, {}, UpdateDepos
     if (!inscription) {
       return res.status(404).json({ success: false, message: 'Inscripción no encontrada.' });
     }
+
+    if (await hasFiscalPaymentLock(id, inscription.paymentStatus, inscription.paymentSource)) {
+      return res.status(409).json({ success: false, message: 'No se puede cambiar la seña de un pago confirmado o facturado.' });
+    }
+    const originalStatus = inscription.paymentStatus;
 
     if (depositAmount >= inscription.coursePrice) {
       return res.status(400).json({ success: false, message: 'La seña no puede ser igual o mayor al total del curso.' });
@@ -579,6 +625,7 @@ export const updateDeposit = async (req: Request<{ id: string }, {}, UpdateDepos
           });
         }
         await Turno.findByIdAndUpdate(inscription.turnoId, { $inc: { cuposInscriptos: 1 } });
+        reservedTurnoId = inscription.turnoId;
         inscription.isReserved = true;
       }
     }
@@ -597,7 +644,9 @@ export const updateDeposit = async (req: Request<{ id: string }, {}, UpdateDepos
 
     inscription.depositAmount = depositAmount;
     inscription.depositDate = new Date();
+    inscription.$where = { paymentStatus: originalStatus };
     await inscription.save();
+    reservedTurnoId = undefined;
 
     // Enviar correo de confirmación de seña
     try {
@@ -613,6 +662,8 @@ export const updateDeposit = async (req: Request<{ id: string }, {}, UpdateDepos
       message: 'Seña registrada correctamente.'
     });
   } catch (error) {
+    if (reservedTurnoId) await Turno.findByIdAndUpdate(reservedTurnoId, { $inc: { cuposInscriptos: -1 } });
+    if (error instanceof Error && error.name === 'DocumentNotFoundError') return res.status(409).json({ success: false, message: 'La inscripción cambió. Actualizá la lista.' });
     logError('updateDeposit', error instanceof Error ? error : new Error(String(error)));
     res.status(500).json({ success: false, message: 'Error al actualizar la seña.' });
   }
@@ -626,6 +677,7 @@ export const updateDeposit = async (req: Request<{ id: string }, {}, UpdateDepos
 export const addPayment = async (req: Request<{ id: string }, {}, { amount: number, paymentMethod?: string, notes?: string }>, res: Response) => {
   const { id } = req.params;
   const { amount, paymentMethod, notes } = req.body;
+  let reservedTurnoId: mongoose.Types.ObjectId | undefined;
 
   if (!amount || amount <= 0) {
     return res.status(400).json({ success: false, message: 'El monto del pago debe ser mayor a cero.' });
@@ -642,6 +694,10 @@ export const addPayment = async (req: Request<{ id: string }, {}, { amount: numb
       return res.status(404).json({ success: false, message: 'Inscripción no encontrada.' });
     }
 
+    if (await hasFiscalPaymentLock(id, inscription.paymentStatus, inscription.paymentSource)) {
+      return res.status(409).json({ success: false, message: 'No se pueden agregar pagos a una inscripción confirmada o facturada.' });
+    }
+
     // Lógica de cupo (solo se ejecuta con el primer pago)
     if (!inscription.isReserved && inscription.turnoId) {
       const turno = await Turno.findById(inscription.turnoId);
@@ -653,6 +709,7 @@ export const addPayment = async (req: Request<{ id: string }, {}, { amount: numb
           });
         }
         await Turno.findByIdAndUpdate(inscription.turnoId, { $inc: { cuposInscriptos: 1 } });
+        reservedTurnoId = inscription.turnoId;
         inscription.isReserved = true;
       }
     }
@@ -674,6 +731,7 @@ export const addPayment = async (req: Request<{ id: string }, {}, { amount: numb
     if (totalPaid >= inscription.coursePrice) {
       inscription.paymentStatus = 'paid';
       inscription.paymentDate = new Date(); // Marcar la fecha de pago completo
+      if (!wasAlreadyPaid) inscription.paymentSource = 'manual';
 
       // --- Meta CAPI: Purchase (va addPayment) ---
       // Se dispara cuando el total acumulado de pagos parciales alcanza el precio del curso.
@@ -714,7 +772,9 @@ export const addPayment = async (req: Request<{ id: string }, {}, { amount: numb
       inscription.paymentStatus = 'partial';
     }
 
+    inscription.$where = { paymentStatus: wasAlreadyPaid ? 'paid' : { $ne: 'paid' } };
     await inscription.save();
+    reservedTurnoId = undefined;
     if (inscription.paymentStatus === 'paid') await tryConfirmCouponUse(id);
 
     // Enviar email
@@ -731,6 +791,8 @@ export const addPayment = async (req: Request<{ id: string }, {}, { amount: numb
     });
 
   } catch (error) {
+    if (reservedTurnoId) await Turno.findByIdAndUpdate(reservedTurnoId, { $inc: { cuposInscriptos: -1 } });
+    if (error instanceof Error && error.name === 'DocumentNotFoundError') return res.status(409).json({ success: false, message: 'La inscripción cambió. Actualizá la lista.' });
     logError('addPayment', error instanceof Error ? error : new Error(String(error)));
     res.status(500).json({ success: false, message: 'Error al registrar el pago.' });
   }
@@ -806,6 +868,12 @@ export const deletePayment = async (req: Request<{ id: string, paymentId: string
       return res.status(404).json({ success: false, message: 'Inscripción no encontrada.' });
     }
 
+    if (await hasFiscalPaymentLock(id, inscription.paymentStatus, inscription.paymentSource)) {
+      return res.status(409).json({ success: false, message: 'No se puede eliminar un pago confirmado o facturado.' });
+    }
+    const originalStatus = inscription.paymentStatus;
+    let turnoToRelease: typeof inscription.turnoId;
+
     // Filtrar el pago a eliminar
     const originalLength = inscription.paymentHistory.length;
     inscription.paymentHistory = inscription.paymentHistory.filter(p => p._id && p._id.toString() !== paymentId) as any;
@@ -826,7 +894,7 @@ export const deletePayment = async (req: Request<{ id: string, paymentId: string
 
       // Si no quedan pagos, liberar el cupo del turno
       if (inscription.isReserved && inscription.turnoId) {
-        await Turno.findByIdAndUpdate(inscription.turnoId, { $inc: { cuposInscriptos: -1 } });
+        turnoToRelease = inscription.turnoId;
         inscription.isReserved = false;
       }
     } else if (totalPaid >= inscription.coursePrice) {
@@ -835,7 +903,9 @@ export const deletePayment = async (req: Request<{ id: string, paymentId: string
       inscription.paymentStatus = 'partial';
     }
 
+    inscription.$where = { paymentStatus: originalStatus };
     await inscription.save();
+    if (turnoToRelease) await Turno.findByIdAndUpdate(turnoToRelease, { $inc: { cuposInscriptos: -1 } });
     if (inscription.paymentStatus === 'paid') await tryConfirmCouponUse(id);
 
     res.status(200).json({
@@ -849,6 +919,7 @@ export const deletePayment = async (req: Request<{ id: string, paymentId: string
     });
 
   } catch (error) {
+    if (error instanceof Error && error.name === 'DocumentNotFoundError') return res.status(409).json({ success: false, message: 'La inscripción cambió. Actualizá la lista.' });
     logError('deletePayment', error instanceof Error ? error : new Error(String(error)));
     res.status(500).json({ success: false, message: 'Error al eliminar el pago.' });
   }

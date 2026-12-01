@@ -41,3 +41,5 @@
 - `POST /api/auth/register` (admin: `authenticateToken` + `requireAdmin`): `{ email, password, name, role? }` → 201. `POST /api/auth/login` sigue público. Evidencia: `routes/auth/authRoutes.ts`, `routes/auth/authRoutes.test.ts`.
 - `POST /api/inscriptions[/landing]` acepta `enrollmentAttemptId` (6 caracteres `A-Z0-9`, opcional; no se guarda) y lo loguea en `enrollment.result` (`endpoint`, `status`, `stage`, `durationMs`, `attemptId`, `inscriptionId`, `reason`, `errorName`). `enrollment.checkout` suma `validationMs`, `mercadoPagoMs`, `sideEffectsMs` y `totalMs`. Evidencia: `services/EnrollmentLogs/index.ts`.
 - `POST /api/diagnostics/enrollment` (público, `diagnosticsLimiter` por IP y luego `diagnosticsGlobalLimiter` 300/15 min por instancia, JSON o `text/plain`): esquema estricto `controllers/Diagnostics/schemas.ts`; 204 y log `enrollment.client_error`, 400 sin log.
+
+- `PATCH /api/inscriptions/:id/payment-status` admite `amount` al confirmar `paid` y devuelve `invoice`. `POST /api/invoices/inscriptions/:id/issue` (admin) crea una factura faltante con `{total}` confirmado. El listado agrega `invoiceStatus` o `null`.

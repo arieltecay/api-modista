@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { createInvoicesController } from '../../controllers/invoices/index.js';
+import { issueManualInvoiceController } from '../../controllers/invoices/manual.js';
 import type { InvoicesServices } from '../../controllers/invoices/types.js';
 import { authenticateToken, requireAdmin } from '../../middleware/authMiddleware.js';
 import { invoiceViewLimiter } from '../../middleware/rateLimiters.js';
@@ -14,6 +15,7 @@ export const createInvoicesRouter = (services: InvoicesServices = adminInvoicesS
 
   router.use(authenticateToken, requireAdmin);
   router.get('/', controller.listInvoices);
+  router.post('/inscriptions/:id/issue', issueManualInvoiceController);
   router.get('/:id', controller.getInvoice);
   router.post('/:id/retry', controller.retryInvoice);
   router.post('/:id/resend', controller.resendInvoice);
