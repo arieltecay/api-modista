@@ -1,0 +1,20 @@
+name: Process WhatsApp recovery campaigns
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  process:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Process a campaign batch
+        env:
+          CRON_SECRET: ${{ secrets.RECOVERY_CRON_SECRET }}
+        run: |
+          test -n "$CRON_SECRET" || { echo 'RECOVERY_CRON_SECRET is missing'; exit 1; }
+          curl --fail --silent --show-error --max-time 180 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            https://api-modista.vercel.app/api/cron/recovery-campaigns
