@@ -14,3 +14,5 @@
 - `services/ConversationControl/` + `models/ConversationControl/`: quién responde un chat (`bot`/`human`). Vence por lectura (`resumeAt`), sin cron. `controllers/ConversationControl` (Zod + HTTP) colgado en `routes/chat`. Ids de WhatsApp canónicos con `utils/whatsappNumber.ts`.
 
 - `services/invoicing/manual.ts` reutiliza emisión ARCA y correo para pagos manuales; el listado de inscripciones incorpora `invoiceStatus` por página.
+- `models/WhatsAppDelivery` + `services/WhatsAppDelivery/`: un registro por mensaje saliente (`wamid` único). `trackOutbound` lo crea al enviar texto o plantilla; `applyStatuses` (webhook) fija `deliveredAt`/`readAt`/`failedAt` con `$min` y guarda `pricing`/`error`. `services/WhatsAppMetaAnalytics/` consulta a Meta `pricing_analytics` y `template_analytics`. Ambos se exponen en `controllers/WhatsAppStats`.
+

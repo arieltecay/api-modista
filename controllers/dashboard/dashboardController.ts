@@ -184,54 +184,6 @@ export const getCoursePerformance = async (req: Request, res: Response) => {
 };
 
 /**
- * Gets WhatsApp message stats from local DB
- * - Message counts (sent/delivered/read) from ConversationMessage collection
- * - Cost data is not available (WABA does not expose analytics endpoint)
- */
-export const getMetaWhatsAppStats = async (req: Request, res: Response) => {
-  try {
-    const { startDate, endDate } = req.query;
-    const start = (startDate as string) || '';
-    const end = (endDate as string) || '';
-
-    const dateQuery: any = {};
-    if (start || end) {
-      dateQuery.timestamp = {};
-      if (start) dateQuery.timestamp.$gte = new Date(start);
-      if (end) {
-        const endOfDay = new Date(end);
-        endOfDay.setUTCHours(23, 59, 59, 999);
-        dateQuery.timestamp.$lte = endOfDay;
-      }
-    }
-
-    const [totalSent, totalDelivered, totalRead] = await Promise.all([
-      ConversationMessage.countDocuments({ ...dateQuery, direction: 'outbound', status: { $ne: 'failed' } }),
-      ConversationMessage.countDocuments({ ...dateQuery, direction: 'outbound', status: { $in: ['delivered', 'read'] } }),
-      ConversationMessage.countDocuments({ ...dateQuery, direction: 'outbound', status: 'read' }),
-    ]);
-
-    res.json({
-      spent: 0,
-      currency: 'ARS',
-      costPerMessage: 0,
-      sent: totalSent,
-      delivered: totalDelivered,
-      read: totalRead,
-      uniqueResponses: 0,
-      period: { start: start || 'N/A', end: end || 'N/A' },
-    });
-  } catch (error: any) {
-    console.error('[Dashboard] Error in getMetaWhatsAppStats:', error);
-    res.json({
-      spent: 0, currency: 'ARS', costPerMessage: 0,
-      sent: 0, delivered: 0, read: 0, uniqueResponses: 0,
-      error: 'Error al obtener datos',
-    });
-  }
-};
-
-/**
  * Obtiene estadísticas de mensajería por plataforma
  * GET /api/dashboard/messaging-stats?platform=whatsapp|instagram&startDate=...&endDate=...
  */

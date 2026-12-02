@@ -10,6 +10,8 @@ import BotWebhookEvent from '../../models/BotWebhookEvent/index.js';
 import ConversationControl from '../../models/ConversationControl/index.js';
 import ConversationMessage from '../../models/ConversationMessage.js';
 import Inscription from '../../models/Inscription.js';
+import WhatsAppDelivery from '../../models/WhatsAppDelivery/index.js';
+import { sendWhatsAppTemplate } from '../../services/whatsapp-official-service.js';
 import { releaseControl, takeControl } from '../../services/ConversationControl/index.js';
 import { sendMessage } from '../chat/chatController.js';
 import { startTestDb } from '../../utils/testing/mongoMemoryServer.js';
@@ -27,7 +29,7 @@ before(async () => {
   process.env.META_PHONE_NUMBER_ID = 'phone-id';
   process.env.GEMINI_API_KEY = 'test-gemini';
   stopDb = await startTestDb();
-  await Promise.all([ConversationMessage.init(), BotWebhookEvent.init(), ConversationControl.init()]);
+  await Promise.all([ConversationMessage.init(), BotWebhookEvent.init(), ConversationControl.init(), WhatsAppDelivery.init()]);
 });
 after(async () => {
   for (const key of envKeys) {
@@ -57,12 +59,13 @@ beforeEach(async () => {
   await Promise.all([
     BotWebhookEvent.deleteMany({}), ConversationMessage.deleteMany({}), ConversationControl.deleteMany({}),
     BotInstruction.deleteMany({}), BotEnrollmentConfig.deleteMany({}), Inscription.deleteMany({}),
+    WhatsAppDelivery.deleteMany({}),
   ]);
 });
 afterEach(() => mock.restoreAll());
 
-const deliver = async (message: Record<string, unknown>) => {
-  const payload = { object: 'whatsapp_business_account', entry: [{ id: 'waba', changes: [{ field: 'messages', value: { messages: [message] } }] }] };
+const deliverValue = async (value: Record<string, unknown>) => {
+  const payload = { object: 'whatsapp_business_account', entry: [{ id: 'waba', changes: [{ field: 'messages', value }] }] };
   const raw = Buffer.from(JSON.stringify(payload));
   const signature = `sha256=${crypto.createHmac('sha256', SECRET).update(raw).digest('hex')}`;
   const request = { body: JSON.parse(raw.toString()), rawBody: raw, headers: { 'x-hub-signature-256': signature } } as unknown as Request;
@@ -71,6 +74,7 @@ const deliver = async (message: Record<string, unknown>) => {
   await handleWebhook(request, response);
   return status;
 };
+const deliver = (message: Record<string, unknown>) => deliverValue({ messages: [message] });
 
 const receiveText = (id: string, body: string) => deliver({ from: CUSTOMER, id, timestamp: '1', type: 'text', text: { body } });
 const pressCvu = (id: string) => deliver({ from: CUSTOMER, id, timestamp: '1', type: 'button', button: { text: 'Copiar CVU', payload: 'cvu' } });
@@ -209,4 +213,42 @@ test('a team message that asks for email and phone is still shown to Gemini', as
   await receiveText('wamid-12', 'Listo, ahí va');
 
   assert.match(network.prompts[0], /Asesora del equipo: Pasame tu email y el celular/);
+});
+
+test('every send keeps the Meta message id, and status webhooks mark it delivered and read', async () => {
+  await receiveText('wamid-in-status', 'Hola, qué cursos tienen?');
+  assert.equal(await sendWhatsAppTemplate(CUSTOMER, 'inscripcion_pago_utilidad', [], 'es_AR'), true);
+
+  const sends = await WhatsAppDelivery.find().sort({ wamid: 1 }).lean();
+  assert.deepEqual(sends.map(item => [item.wamid, item.kind, item.templateName ?? null]), [
+    ['wamid-out-1', 'text', null],
+    ['wamid-out-2', 'template', 'inscripcion_pago_utilidad'],
+  ]);
+
+  const at = String(Math.floor(Date.now() / 1000) + 5);
+  assert.equal(await deliverValue({ statuses: [
+    { id: 'wamid-out-1', status: 'read', timestamp: at, recipient_id: CUSTOMER },
+    { id: 'wamid-out-2', status: 'delivered', timestamp: at, recipient_id: CUSTOMER, pricing: { billable: true, pricing_model: 'PMP', type: 'regular', category: 'utility' } },
+  ] }), 200);
+
+  const [text, template] = await WhatsAppDelivery.find().sort({ wamid: 1 }).lean();
+  assert.ok(text.deliveredAt && text.readAt);
+  assert.ok(template.deliveredAt && !template.readAt);
+  assert.deepEqual(template.pricing, { category: 'utility', type: 'regular', pricingModel: 'PMP', billable: true });
+});
+
+test('a status webhook that cannot be stored still answers 200, so Meta does not retry the whole batch', async () => {
+  mock.method(WhatsAppDelivery, 'bulkWrite', async () => { throw new Error('Mongo caído'); });
+
+  assert.equal(await deliverValue({ statuses: [{ id: 'wamid-out-9', status: 'delivered', timestamp: '1', recipient_id: CUSTOMER }] }), 200);
+});
+
+test('if the send cannot be saved for its status, the message still counts as sent and is not repeated', async () => {
+  mock.method(WhatsAppDelivery, 'updateOne', async () => { throw new Error('Mongo caído'); });
+
+  assert.equal(await sendWhatsAppTemplate(CUSTOMER, 'inscripcion_pago_utilidad', [], 'es_AR'), true);
+  assert.equal(await receiveText('wamid-in-mongo-down', 'Hola, qué cursos tienen?'), 200);
+
+  assert.equal(network.graph.length, 2);
+  assert.deepEqual((await outbound()).map(message => message.body), ['Respuesta de IA']);
 });

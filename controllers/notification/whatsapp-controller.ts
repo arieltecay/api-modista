@@ -7,6 +7,7 @@ import { getWhatsAppFixedReply } from '../../services/BotReplyPolicy/index.js';
 import { processBotWebhookMessage } from '../../services/BotWebhookEvent/index.js';
 import { isBotPaused } from '../../services/ConversationControl/index.js';
 import { sendWhatsAppMessage } from '../../services/whatsapp-official-service.js';
+import { applyStatuses } from '../../services/WhatsAppDelivery/index.js';
 import ConversationMessage from '../../models/ConversationMessage.js';
 import { logger } from '../../services/logger.js';
 import { 
@@ -136,6 +137,10 @@ export const handleWebhook = async (req: Request, res: Response) => {
                 logger.error(`[WhatsApp] Error en mensaje ${status.id}`, { errors: status.errors });
               }
             }
+            // A lost status only costs a number on the dashboard: answering 500 would make Meta resend the whole batch.
+            await applyStatuses(value.statuses).catch((error: unknown) => {
+              logger.error('[WhatsApp] No se pudieron guardar los estados de mensajes', { message: error instanceof Error ? error.message : String(error) });
+            });
           }
         }
       }
