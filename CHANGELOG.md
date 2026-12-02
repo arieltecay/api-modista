@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Campañas de recuperación: selección de pendientes con permiso registrado, estimación de costo y envío persistente por WhatsApp. (Campañas WhatsApp)
 - WhatsApp: cada envío (texto y plantilla) sigue su estado real (entregado, leído, fallido, cobrado por categoría) desde este deploy; nuevo `GET /api/dashboard/whatsapp-meta-analytics` con costo y resultados por plantilla. (feat/whatsapp-delivery-stats)
 - Las transferencias confirmadas por admin generan Factura C y correo; las anteriores pueden facturarse individualmente. (Facturación manual)
 - Logs de inscripción en Axiom: cada envío queda como `enrollment.result` (código, etapa y tiempos; el primer 429 de cada IP y ventana) y los errores del navegador llegan por `POST /api/diagnostics/enrollment`. Solo estos logs esperan a salir hacia Axiom; el resto de las rutas sigue igual.

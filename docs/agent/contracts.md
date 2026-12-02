@@ -1,3 +1,4 @@
+- `/api/recovery-campaigns`: candidatos, estimación histórica, alta y pausa/reanudación, registro/revocación de permiso. Cron `/api/cron/recovery-campaigns` acepta `RECOVERY_CRON_SECRET` de GitHub Actions o `CRON_SECRET` de Vercel. Evidencia: `routes/RecoveryCampaign/index.ts`.
 # Contratos de tracking de Meta
 
 - `GET /api/payment/status/:inscriptionId` agrega `accessNotifications: { email, whatsapp }` (`pending|accepted|failed|unknown`; WhatsApp además `disabled`); `accepted` significa aceptación de proveedor, nunca modo `EMAIL_MODE=file` ni entrega final. No expone datos de contacto. En el webhook de Mercado Pago, `PAYMENT_ACCESS_WHATSAPP_ENABLED=false` omite el mensaje de acceso por WhatsApp; por defecto está encendido. No modifica el bot ni el marcado manual de pagos. Evidencia: `services/payments/webhookProcessor.ts`, `controllers/payment/paymentStatus.ts`.
