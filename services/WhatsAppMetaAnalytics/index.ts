@@ -13,6 +13,8 @@ const PRICING_LOOKBACK_MS = 364 * DAY_MS;
 const TEMPLATE_LOOKBACK_MS = 89 * DAY_MS;
 const TEMPLATE_IDS_PER_CALL = 10;
 const TEMPLATE_PAGES_MAX = 5;
+/** Meta sends 25 template points per page: 10 templates x 90 days fit in 36 pages. */
+const TEMPLATE_ANALYTICS_PAGES_MAX = 40;
 const OUT_OF_WINDOW: UnavailableReport = { available: false, reason: 'out_of_window' };
 
 const seconds = (date: Date) => String(Math.floor(date.getTime() / 1000));
@@ -63,17 +65,23 @@ const getPricing = async ({ token, waba }: Credentials, since: Date, end: Date):
   }
 };
 
+/** Follows Graph cursors up to `maxPages`; `truncated` when Meta still had more. */
+const graphPages = async <T>(path: string, token: string, params: Record<string, string>, maxPages: number) => {
+  const items: T[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < maxPages; page += 1) {
+    const data = await graphGet<GraphList<T>>(path, token, { ...params, ...(after ? { after } : {}) });
+    items.push(...(data.data ?? []));
+    after = data.paging?.next ? data.paging.cursors?.after : undefined;
+    if (!after) return { items, truncated: false };
+  }
+  return { items, truncated: true };
+};
+
 /** Every template of the account, without repeated ids; `truncated` when the page limit cut the list. */
 const listTemplates = async ({ token, waba }: Credentials): Promise<{ templates: TemplateRef[]; truncated: boolean }> => {
-  const byId = new Map<string, TemplateRef>();
-  let after: string | undefined;
-  for (let page = 0; page < TEMPLATE_PAGES_MAX; page += 1) {
-    const data = await graphGet<GraphList<TemplateRef>>(`${waba}/message_templates`, token, { fields: 'id,name', limit: '100', ...(after ? { after } : {}) });
-    for (const template of data.data ?? []) byId.set(template.id, template);
-    after = data.paging?.next ? data.paging.cursors?.after : undefined;
-    if (!after) return { templates: [...byId.values()], truncated: false };
-  }
-  return { templates: [...byId.values()], truncated: true };
+  const { items, truncated } = await graphPages<TemplateRef>(`${waba}/message_templates`, token, { fields: 'id,name', limit: '100' }, TEMPLATE_PAGES_MAX);
+  return { templates: [...new Map(items.map(template => [template.id, template])).values()], truncated };
 };
 
 const addPoint = (item: TemplateReportItem, point: TemplatePoint) => {
@@ -88,21 +96,19 @@ const addPoint = (item: TemplateReportItem, point: TemplatePoint) => {
 const getTemplates = async (credentials: Credentials, since: Date, end: Date): Promise<TemplateReport> => {
   try {
     const listed = await listTemplates(credentials);
-    const { templates } = listed;
-    // Paging of template_analytics is not followed (unverified that Meta pages it): flag it instead of hiding it.
     let truncated = listed.truncated;
-    const items = new Map(templates.map(({ id, name }) => [id, { templateId: id, name, sent: 0, delivered: 0, read: 0, clicked: 0, cost: 0 }]));
-    for (let index = 0; index < templates.length; index += TEMPLATE_IDS_PER_CALL) {
-      const ids = templates.slice(index, index + TEMPLATE_IDS_PER_CALL).map(template => template.id);
-      const data = await graphGet<GraphList<{ data_points?: TemplatePoint[] }>>(`${credentials.waba}/template_analytics`, credentials.token, {
+    const items = new Map(listed.templates.map(({ id, name }) => [id, { templateId: id, name, sent: 0, delivered: 0, read: 0, clicked: 0, cost: 0 }]));
+    for (let index = 0; index < listed.templates.length; index += TEMPLATE_IDS_PER_CALL) {
+      const ids = listed.templates.slice(index, index + TEMPLATE_IDS_PER_CALL).map(template => template.id);
+      const pages = await graphPages<{ data_points?: TemplatePoint[] }>(`${credentials.waba}/template_analytics`, credentials.token, {
         start: seconds(since),
         end: seconds(end),
         granularity: 'DAILY',
         metric_types: 'SENT,DELIVERED,READ,CLICKED,COST',
         template_ids: `[${ids.join(',')}]`,
-      });
-      if (data.paging?.next) truncated = true;
-      for (const point of (data.data ?? []).flatMap(item => item.data_points ?? [])) {
+      }, TEMPLATE_ANALYTICS_PAGES_MAX);
+      truncated ||= pages.truncated;
+      for (const point of pages.items.flatMap(item => item.data_points ?? [])) {
         const item = items.get(point.template_id);
         if (item) addPoint(item, point);
       }

@@ -176,15 +176,41 @@ test('a refused cost report does not hide the templates, and a timeout has no Me
   assert.equal(result.templates.available, true);
 });
 
-test('if Meta pages the template data, the report says it is cut instead of showing short numbers', async () => {
-  const base = answer;
+test('template data is read page by page (Meta sends 25 points per page) and every page is added up', async () => {
   answer = (call) => {
-    const data = base(call) as Record<string, unknown>;
-    return call.url.endsWith('/template_analytics') ? { ...data, paging: { next: 'https://graph/next', cursors: { after: 'x' } } } : data;
+    if (call.url.endsWith('/message_templates')) return { data: [{ id: 't1', name: 'plantilla_1' }, { id: 't2', name: 'plantilla_2' }] };
+    if (!call.url.endsWith('/template_analytics')) return pricingAnswer;
+    // Real shape seen in production: the first page only had days without sends of one template.
+    if (!call.params.after) return { data: [{ data_points: [{ template_id: 't1', sent: 0, delivered: 0, read: 0, cost: [{ type: 'amount_spent' }] }] }], paging: { next: 'https://graph/next', cursors: { after: 'c1' } } };
+    assert.equal(call.params.start, String(seconds(RANGE.from)));
+    if (call.params.after === 'c1') return { data: [{ data_points: [{ template_id: 't1', sent: 4, delivered: 4, read: 2, cost: [{ type: 'amount_spent', value: 0.1 }] }] }], paging: { next: 'https://graph/next', cursors: { after: 'c2' } } };
+    return { data: [{ data_points: [{ template_id: 't2', sent: 1, delivered: 1, read: 0 }] }], paging: { cursors: { after: 'c3' } } };
   };
 
   const { templates: report } = await getMetaWhatsAppAnalytics(RANGE);
 
+  assert.deepEqual(calls.filter(item => item.url.endsWith('/template_analytics')).map(item => item.params.after), [undefined, 'c1', 'c2']);
+  assert.deepEqual(report, {
+    available: true,
+    since: RANGE.from,
+    truncated: false,
+    items: [
+      { templateId: 't1', name: 'plantilla_1', sent: 4, delivered: 4, read: 2, clicked: 0, cost: 0.1 },
+      { templateId: 't2', name: 'plantilla_2', sent: 1, delivered: 1, read: 0, clicked: 0, cost: 0 },
+    ],
+  });
+});
+
+test('template data that never stops paging is cut at a limit and the report says so', async () => {
+  const base = answer;
+  answer = (call) => {
+    const data = base(call) as Record<string, unknown>;
+    return call.url.endsWith('/template_analytics') ? { ...data, paging: { next: 'https://graph/next', cursors: { after: 'siempre' } } } : data;
+  };
+
+  const { templates: report } = await getMetaWhatsAppAnalytics(RANGE);
+
+  assert.equal(calls.filter(item => item.url.endsWith('/template_analytics')).length, 2 * 40);
   assert.equal(report.available && report.truncated, true);
 });
 
