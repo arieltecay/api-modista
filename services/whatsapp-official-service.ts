@@ -1,6 +1,7 @@
 import axios from 'axios';
 import ConversationMessage from '../models/ConversationMessage.js';
 import { toWhatsAppNumber } from '../utils/whatsappNumber.js';
+import { trackOutbound } from './WhatsAppDelivery/index.js';
 
 /**
  * WhatsApp Official Service (Meta Cloud API).
@@ -42,6 +43,7 @@ export const sendWhatsAppMessage = async (to: string, message: string, options: 
     );
 
     console.log(`[WhatsApp OK] Mensaje enviado a ${formattedTo}. ID: ${response.data.messages[0].id}`);
+    await trackOutbound({ wamid: response.data.messages[0].id, kind: 'text', sentAt: new Date() });
     
     // Persistir el mensaje enviado en la base de datos para que sea visible en el panel Admin
     try {
@@ -177,45 +179,10 @@ export const sendWhatsAppTemplate = async (to: string, templateName: string, com
       }
     );
     console.log(`[WhatsApp OK] Plantilla '${templateName}' (${languageCode}) enviada a ${formattedTo}. ID: ${response.data.messages[0].id}`);
+    await trackOutbound({ wamid: response.data.messages[0].id, kind: 'template', templateName, sentAt: new Date() });
     return true;
   } catch (error: any) {
     console.error(`[WhatsApp Error] Fallo al enviar plantilla ${templateName} (${languageCode}):`, error.response?.data || error.message);
     return false;
-  }
-};
-
-/**
- * Fetches WhatsApp Business Analytics from Meta
- * Uses the WABA-level analytics endpoint for cost and conversation metrics
- */
-export const getWhatsAppAnalytics = async (
-  startDate: string,
-  endDate: string
-): Promise<any> => {
-  const ACCESS_TOKEN = process.env.META_ACCESS_TOKEN;
-  const WABA_ID = process.env.META_WABA_ID;
-
-  if (!ACCESS_TOKEN || !WABA_ID) {
-    console.warn('[WhatsApp Analytics] Credentials missing');
-    return null;
-  }
-
-  const API_URL = `https://graph.facebook.com/v21.0/${WABA_ID}/analytics`;
-
-  try {
-    const response = await axios.get(API_URL, {
-      params: {
-        start: startDate,
-        end: endDate,
-        granularity: 'DAY',
-        metric_types: 'COST,MESSAGES_SENT,MESSAGES_DELIVERED,MESSAGES_READ,CONVERSATIONS',
-        access_token: ACCESS_TOKEN,
-      },
-    });
-    console.log('[WhatsApp Analytics] Data received:', JSON.stringify(response.data).substring(0, 200));
-    return response.data;
-  } catch (error: any) {
-    console.error('[WhatsApp Analytics] Fallo al obtener analytics:', error.response?.data || error.message);
-    return null;
   }
 };

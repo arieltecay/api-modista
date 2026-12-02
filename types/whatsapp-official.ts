@@ -47,10 +47,12 @@ export interface MetaWhatsAppWebhookPayload {
         messages?: Array<MetaWhatsAppMessage>;
         statuses?: Array<{
           id: string;
-          status: 'sent' | 'delivered' | 'read' | 'failed';
+          status: 'sent' | 'delivered' | 'read' | 'played' | 'failed';
           timestamp: string;
           recipient_id: string;
           errors?: any[];
+          /** Per-message pricing: comes in only one of the sent or delivered/read webhooks. */
+          pricing?: { billable?: boolean; pricing_model?: string; type?: string; category?: string };
         }>;
       };
       field: string;
