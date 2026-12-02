@@ -29,6 +29,7 @@ import invoicesRoutes from './invoices/index.js';
 import invoicesCronRoutes from './invoices/cron.js';
 import couponsRoutes from './Coupons/index.js';
 import diagnosticsRoutes from './Diagnostics/index.js';
+import { adminRouter as recoveryCampaignRoutes, cronRouter as recoveryCampaignCron } from './RecoveryCampaign/index.js';
 
 // Rate limiter para endpoints públicos (lectura)
 const publicLimiter = rateLimit({
@@ -72,6 +73,7 @@ router.use('/dashboard', dashboardRoutes);
 router.use('/analytics', analyticsRoutes);
 router.use('/privacy', privacyRoutes);
 router.use('/chat', chatRoutes);
+router.use('/recovery-campaigns', recoveryCampaignRoutes);
 
 // Admin: Meta CAPI DLQ management
 router.use('/admin/meta-dlq', metaDlqRoutes);
@@ -79,6 +81,7 @@ router.use('/admin/acquisition', acquisitionReportsRoutes);
 
 // Cron jobs (Vercel Cron invoca estos endpoints; protegidos con CRON_SECRET)
 router.use('/cron/invoices', invoicesCronRoutes);
+router.use('/cron/recovery-campaigns', recoveryCampaignCron);
 router.use('/cron', cronRoutes);
 
 export default router;

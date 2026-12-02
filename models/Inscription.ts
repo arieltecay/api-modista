@@ -54,6 +54,10 @@ export interface IInscription extends Document {
   eventSourceUrl?: string;
   recoveryMessageSent: boolean;
   recoveryMessageAt?: Date;
+  whatsappCampaignConsentAt?: Date;
+  whatsappCampaignConsentEvidence?: string;
+  whatsappCampaignConsentRevokedAt?: Date;
+  whatsappCampaignConsentRecordedBy?: string;
   metaPurchaseFiredAt?: Date;
   metaViewContentFiredAt?: Date;
   metaInitiateCheckoutFiredAt?: Date;
@@ -210,6 +214,10 @@ const InscriptionSchema = new Schema<IInscription>({
     type: Date,
     default: null
   },
+  whatsappCampaignConsentAt: { type: Date },
+  whatsappCampaignConsentEvidence: { type: String, maxlength: 500 },
+  whatsappCampaignConsentRevokedAt: { type: Date },
+  whatsappCampaignConsentRecordedBy: { type: String },
   metaPurchaseFiredAt: { type: Date, default: null, index: true },
   metaViewContentFiredAt: { type: Date, default: null },
   metaInitiateCheckoutFiredAt: { type: Date, default: null },
