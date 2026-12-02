@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, test } from 'node:test';
+import { after, before, beforeEach, mock, test } from 'node:test';
 import WhatsAppDelivery from '../../models/WhatsAppDelivery/index.js';
 import { startTestDb } from '../../utils/testing/mongoMemoryServer.js';
-import { applyStatuses, getDeliveryStats, recordOutbound } from './index.js';
+import { applyStatuses, getDeliveryStats, recordOutbound, trackOutbound } from './index.js';
 import type { StatusEvent } from './types.js';
 
 let stopDb: () => Promise<void>;
@@ -136,4 +136,15 @@ test('recording the same send twice keeps one message and stores no phone number
   assert.equal(await WhatsAppDelivery.countDocuments(), 1);
   const stored = await WhatsAppDelivery.findOne({ wamid: 'wamid.d' }).lean();
   assert.equal('recipientId' in (stored ?? {}), false);
+});
+
+test('a tracking write that hangs does not hold the send: it gives up after its wait', async () => {
+  const hanging = mock.method(WhatsAppDelivery, 'updateOne', () => new Promise(() => {}));
+  try {
+    const started = Date.now();
+    await trackOutbound({ wamid: 'wamid.slow', kind: 'template', templateName: 'recordatorio_inscripcion_v1', sentAt: SENT_AT }, 20);
+    assert.ok(Date.now() - started < 1000);
+  } finally {
+    hanging.mock.restore();
+  }
 });

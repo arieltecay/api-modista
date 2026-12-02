@@ -214,3 +214,36 @@ test('template data that never stops paging is cut at a limit and the report say
   assert.equal(report.available && report.truncated, true);
 });
 
+
+test('template pages stop when the time budget runs out, and the report says it is cut', async () => {
+  const { pricing, templates: report } = await getMetaWhatsAppAnalytics({ ...RANGE, templatesBudgetMs: 0 });
+
+  assert.equal(calls.filter(item => item.url.endsWith('/template_analytics')).length, 0);
+  assert.equal(pricing.available, true);
+  assert.deepEqual(report, { available: true, since: RANGE.from, truncated: true, items: [] });
+});
+
+test('a page that fails after others were read keeps what was read and says it is cut', async () => {
+  answer = (call) => {
+    if (call.url.endsWith('/message_templates')) return { data: [{ id: 't1', name: 'plantilla_1' }] };
+    if (!call.url.endsWith('/template_analytics')) return pricingAnswer;
+    if (call.params.after) throw graphError(4);
+    return { data: [{ data_points: [{ template_id: 't1', sent: 4, delivered: 4, read: 1 }] }], paging: { next: 'https://graph/next', cursors: { after: 'c1' } } };
+  };
+
+  const { templates: report } = await getMetaWhatsAppAnalytics(RANGE);
+
+  assert.deepEqual(report, { available: true, since: RANGE.from, truncated: true, items: [{ templateId: 't1', name: 'plantilla_1', sent: 4, delivered: 4, read: 1, clicked: 0, cost: 0 }] });
+});
+
+test('a next page without a cursor to reach it counts as cut', async () => {
+  const base = answer;
+  answer = (call) => {
+    const data = base(call) as Record<string, unknown>;
+    return call.url.endsWith('/template_analytics') ? { ...data, paging: { next: 'https://graph/next' } } : data;
+  };
+
+  const { templates: report } = await getMetaWhatsAppAnalytics(RANGE);
+
+  assert.equal(report.available && report.truncated, true);
+});

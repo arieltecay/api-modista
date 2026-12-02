@@ -3,6 +3,8 @@ export interface MetaAnalyticsRange {
   to: Date;
   /** Injected in tests; Meta rejects an `end` in the future. */
   now?: Date;
+  /** Time allowed for template pages before the report is returned cut; injected in tests. */
+  templatesBudgetMs?: number;
 }
 
 /** Why a report is missing: no credentials, outside what Meta keeps, or Meta refused (its `code`, never its text). */

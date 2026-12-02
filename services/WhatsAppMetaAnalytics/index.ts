@@ -15,6 +15,8 @@ const TEMPLATE_IDS_PER_CALL = 10;
 const TEMPLATE_PAGES_MAX = 5;
 /** Meta sends 25 template points per page: 10 templates x 90 days fit in 36 pages. */
 const TEMPLATE_ANALYTICS_PAGES_MAX = 40;
+/** Template pages run one after another: past this the report is returned cut, not lost to a gateway timeout. */
+const TEMPLATES_BUDGET_MS = 20_000;
 const OUT_OF_WINDOW: UnavailableReport = { available: false, reason: 'out_of_window' };
 
 const seconds = (date: Date) => String(Math.floor(date.getTime() / 1000));
@@ -65,22 +67,40 @@ const getPricing = async ({ token, waba }: Credentials, since: Date, end: Date):
   }
 };
 
-/** Follows Graph cursors up to `maxPages`; `truncated` when Meta still had more. */
-const graphPages = async <T>(path: string, token: string, params: Record<string, string>, maxPages: number) => {
+interface PageLimits {
+  maxPages: number;
+  /** Epoch ms after which no more pages are asked. */
+  deadline?: number;
+}
+
+/**
+ * Follows Graph cursors; `truncated` when Meta still had more (page limit, time budget, a next page without
+ * cursor, or a failure after the first page). A failure on the first page is thrown.
+ */
+const graphPages = async <T>(path: string, token: string, params: Record<string, string>, { maxPages, deadline }: PageLimits) => {
   const items: T[] = [];
   let after: string | undefined;
   for (let page = 0; page < maxPages; page += 1) {
-    const data = await graphGet<GraphList<T>>(path, token, { ...params, ...(after ? { after } : {}) });
+    if (deadline !== undefined && Date.now() >= deadline) return { items, truncated: true };
+    let data: GraphList<T>;
+    try {
+      data = await graphGet<GraphList<T>>(path, token, { ...params, ...(after ? { after } : {}) });
+    } catch (error) {
+      if (page === 0) throw error;
+      metaError(error);
+      return { items, truncated: true };
+    }
     items.push(...(data.data ?? []));
-    after = data.paging?.next ? data.paging.cursors?.after : undefined;
-    if (!after) return { items, truncated: false };
+    if (!data.paging?.next) return { items, truncated: false };
+    after = data.paging.cursors?.after;
+    if (!after) return { items, truncated: true };
   }
   return { items, truncated: true };
 };
 
 /** Every template of the account, without repeated ids; `truncated` when the page limit cut the list. */
 const listTemplates = async ({ token, waba }: Credentials): Promise<{ templates: TemplateRef[]; truncated: boolean }> => {
-  const { items, truncated } = await graphPages<TemplateRef>(`${waba}/message_templates`, token, { fields: 'id,name', limit: '100' }, TEMPLATE_PAGES_MAX);
+  const { items, truncated } = await graphPages<TemplateRef>(`${waba}/message_templates`, token, { fields: 'id,name', limit: '100' }, { maxPages: TEMPLATE_PAGES_MAX });
   return { templates: [...new Map(items.map(template => [template.id, template])).values()], truncated };
 };
 
@@ -93,8 +113,9 @@ const addPoint = (item: TemplateReportItem, point: TemplatePoint) => {
 };
 
 /** Sent, delivered, read, clicked and spent per template; needs template insights enabled on the account. */
-const getTemplates = async (credentials: Credentials, since: Date, end: Date): Promise<TemplateReport> => {
+const getTemplates = async (credentials: Credentials, since: Date, end: Date, budgetMs: number): Promise<TemplateReport> => {
   try {
+    const deadline = Date.now() + budgetMs;
     const listed = await listTemplates(credentials);
     let truncated = listed.truncated;
     const items = new Map(listed.templates.map(({ id, name }) => [id, { templateId: id, name, sent: 0, delivered: 0, read: 0, clicked: 0, cost: 0 }]));
@@ -106,7 +127,7 @@ const getTemplates = async (credentials: Credentials, since: Date, end: Date): P
         granularity: 'DAILY',
         metric_types: 'SENT,DELIVERED,READ,CLICKED,COST',
         template_ids: `[${ids.join(',')}]`,
-      }, TEMPLATE_ANALYTICS_PAGES_MAX);
+      }, { maxPages: TEMPLATE_ANALYTICS_PAGES_MAX, deadline });
       truncated ||= pages.truncated;
       for (const point of pages.items.flatMap(item => item.data_points ?? [])) {
         const item = items.get(point.template_id);
@@ -121,7 +142,7 @@ const getTemplates = async (credentials: Credentials, since: Date, end: Date): P
 };
 
 /** What Meta reports for the range: cost by category (up to 1 year back) and per-template results (90 days). */
-export const getMetaWhatsAppAnalytics = async ({ from, to, now = new Date() }: MetaAnalyticsRange): Promise<MetaWhatsAppAnalytics> => {
+export const getMetaWhatsAppAnalytics = async ({ from, to, now = new Date(), templatesBudgetMs = TEMPLATES_BUDGET_MS }: MetaAnalyticsRange): Promise<MetaWhatsAppAnalytics> => {
   const token = process.env.META_ACCESS_TOKEN;
   const waba = process.env.META_WABA_ID;
   if (!token || !waba) {
@@ -134,7 +155,7 @@ export const getMetaWhatsAppAnalytics = async ({ from, to, now = new Date() }: M
   const credentials = { token, waba };
   const [pricing, templates] = await Promise.all([
     pricingSince < end ? getPricing(credentials, pricingSince, end) : OUT_OF_WINDOW,
-    templatesSince < end ? getTemplates(credentials, templatesSince, end) : OUT_OF_WINDOW,
+    templatesSince < end ? getTemplates(credentials, templatesSince, end, templatesBudgetMs) : OUT_OF_WINDOW,
   ]);
   return { pricing, templates };
 };

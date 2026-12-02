@@ -57,12 +57,20 @@ export const recordOutbound = async ({ wamid, kind, sentAt, templateName }: Outb
   );
 };
 
-/** `recordOutbound` for senders: a failed write is logged and never fails the send. */
-export const trackOutbound = async (record: OutboundRecord): Promise<void> => {
+/** Longest a send waits for its tracking write: senders like campaigns race the whole send against a deadline. */
+const TRACK_WAIT_MS = 3000;
+
+/** `recordOutbound` for senders: a failed or slow write is logged and never fails or holds the send. */
+export const trackOutbound = async (record: OutboundRecord, waitMs = TRACK_WAIT_MS): Promise<void> => {
+  let timer: NodeJS.Timeout | undefined;
+  const gaveUp = new Promise<'timeout'>(resolve => { timer = setTimeout(() => resolve('timeout'), waitMs); });
   try {
-    await recordOutbound(record);
+    const result = await Promise.race([recordOutbound(record), gaveUp]);
+    if (result === 'timeout') logger.warn('[WhatsApp] El guardado del envío tardó demasiado; el envío sigue', { wamid: record.wamid, waitMs });
   } catch (error) {
     logger.error('[WhatsApp] No se pudo guardar el envío para seguir su estado', { wamid: record.wamid, message: error instanceof Error ? error.message : String(error) });
+  } finally {
+    clearTimeout(timer);
   }
 };
 
