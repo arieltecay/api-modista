@@ -1,11 +1,12 @@
 import express from 'express';
 import CarouselController from '../../controllers/carousel/carousel-controller.js';
 import { authenticateToken, requireAdmin } from '../../middleware/authMiddleware.js';
+import { publicCache } from '../../middleware/publicCache.js';
 
 const router = express.Router();
 
 // Public routes
-router.get('/active', CarouselController.getActiveSlides);
+router.get('/active', publicCache(), CarouselController.getActiveSlides);
 
 // Protected admin routes
 router.get('/', authenticateToken, requireAdmin, CarouselController.getAllSlides);

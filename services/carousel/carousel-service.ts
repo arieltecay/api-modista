@@ -1,12 +1,12 @@
 import CarouselConfig, { ICarouselConfig } from '../../models/carousel-config-model.js';
-import { CreateCarouselSlideDTO, UpdateCarouselSlideDTO, ReorderSlidesDTO } from './types.js';
+import { CreateCarouselSlideDTO, UpdateCarouselSlideDTO, ReorderSlidesDTO, ActiveCarouselSlide } from './types.js';
 
 class CarouselService {
   async getAllSlides(): Promise<ICarouselConfig[]> {
     return CarouselConfig.find().sort({ order: 1 });
   }
 
-  async getActiveSlides(): Promise<ICarouselConfig[]> {
+  async getActiveSlides(): Promise<ActiveCarouselSlide[]> {
     const now = new Date();
     return CarouselConfig.find({
       isActive: true,
@@ -14,7 +14,11 @@ class CarouselService {
         { $or: [{ publishAt: { $exists: false } }, { publishAt: null }, { publishAt: { $lte: now } }] },
         { $or: [{ expireAt: { $exists: false } }, { expireAt: null }, { expireAt: { $gte: now } }] }
       ]
-    }).sort({ order: 1 });
+    })
+      // Solo lo que muestra la home: nunca `imagePublicId` ni datos de administración.
+      .select('title subtitle imageUrl link buttonText order')
+      .sort({ order: 1 })
+      .lean<ActiveCarouselSlide[]>();
   }
 
   async getSlideById(id: string): Promise<ICarouselConfig | null> {
