@@ -23,7 +23,7 @@
     },
     {
       "path": "/api/cron/recovery-campaigns",
-      "schedule": "0 7 * * *"
+      "schedule": "0 13 * * *"
     }
   ]
 }
