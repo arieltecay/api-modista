@@ -7,6 +7,7 @@ import { toWhatsAppNumber } from '../../utils/whatsappNumber.js';
 import { isEligible } from './eligibility.js';
 import { withDeadline } from './deadline.js';
 import { hasContactPermission } from './permission.js';
+import { isWithinSendingWindow } from './sendingWindow/index.js';
 
 const recentCutoff = () => new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
@@ -75,9 +76,9 @@ export const estimateCost = async (count: number, templateName: string, language
 };
 export const setCampaignPaused = (id: string, paused: boolean) => RecoveryCampaign.findOneAndUpdate({ _id: id, status: paused ? 'running' : 'paused' }, { $set: { status: paused ? 'paused' : 'running' } }, { new: true });
 
-/** An uncertain in-flight send remains in needs_review; it is never retried blindly. */
-export const processCampaignBatch = async (send = sendWhatsAppTemplate, timeoutMs = 15_000) => {
-  const now = new Date();
+/** An uncertain in-flight send remains in needs_review; it is never retried blindly. Outside the sending window it does nothing. */
+export const processCampaignBatch = async (send = sendWhatsAppTemplate, timeoutMs = 15_000, now = new Date()) => {
+  if (!isWithinSendingWindow(now)) return { processed: 0 };
   const campaign = await RecoveryCampaign.findOneAndUpdate({ status: 'running', leaseUntil: { $lte: now }, 'recipients.status': 'pending' }, { $set: { leaseUntil: new Date(now.getTime() + 15 * 60_000) } }, { sort: { createdAt: 1 }, new: true });
   if (!campaign) {
     const stale = await RecoveryCampaign.findOne({ status: 'running', leaseUntil: { $lte: now }, 'recipients.status': { $ne: 'pending' } }).sort({ createdAt: 1 });

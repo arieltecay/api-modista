@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Campañas de recuperación: los mensajes solo salen de 9 a 20 (hora Argentina); el cron diario de Vercel pasa a las 10:00. (feat/recovery-sending-window)
 - Campañas de recuperación: selección de pendientes con permiso registrado, estimación de costo y envío persistente por WhatsApp. (Campañas WhatsApp)
 - WhatsApp: cada envío (texto y plantilla) sigue su estado real (entregado, leído, fallido, cobrado por categoría) desde este deploy; nuevo `GET /api/dashboard/whatsapp-meta-analytics` con costo y resultados por plantilla. (feat/whatsapp-delivery-stats)
 - Las transferencias confirmadas por admin generan Factura C y correo; las anteriores pueden facturarse individualmente. (Facturación manual)

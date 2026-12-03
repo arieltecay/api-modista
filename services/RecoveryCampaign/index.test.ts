@@ -6,6 +6,8 @@ import WhatsAppContactPreference from '../../models/WhatsAppContactPreference/in
 import { listCandidates, processCampaignBatch } from './index.js';
 
 const now = new Date();
+/** 12:00 in Argentina, inside the sending window. */
+const insideWindow = new Date('2026-12-03T15:00:00Z');
 const eligibleInscription = () => ({
   _id: '507f1f77bcf86cd799439011', paymentStatus: 'pending', recoveryMessageSent: false,
   whatsappCampaignConsentAt: now, whatsappCampaignConsentEvidence: 'Formulario firmado #123',
@@ -36,7 +38,7 @@ test('concurrent workers claim a campaign once; paid recipients are skipped', as
   mock.method(Inscription, 'findById', async () => ({ ...eligibleInscription(), paymentStatus: 'paid' }));
   const send = mock.fn(async () => true);
   try {
-    const results = await Promise.all([processCampaignBatch(send), processCampaignBatch(send)]);
+    const results = await Promise.all([processCampaignBatch(send, 15_000, insideWindow), processCampaignBatch(send, 15_000, insideWindow)]);
     assert.deepEqual(results.map(result => result.processed).sort(), [0, 1]);
     assert.equal(row.recipients[0].status, 'skipped');
     assert.equal(send.mock.callCount(), 0);
@@ -51,7 +53,7 @@ test('an uncertain timeout stays reserved and needs manual review', async () => 
   mock.method(Inscription, 'findOneAndUpdate', claim);
   const send = mock.fn(() => new Promise<boolean>(() => {}));
   try {
-    assert.deepEqual(await processCampaignBatch(send, 1), { processed: 1 });
+    assert.deepEqual(await processCampaignBatch(send, 1, insideWindow), { processed: 1 });
     assert.equal(claim.mock.callCount(), 1);
     assert.equal(row.recipients[0].status, 'failed');
     assert.equal(row.status, 'needs_review');
@@ -75,7 +77,7 @@ test('revoked permission is skipped before claim; a pause stops the next recipie
   mock.method(Inscription, 'findOneAndUpdate', claim);
   const send = mock.fn(async () => true);
   try {
-    assert.deepEqual(await processCampaignBatch(send), { processed: 2 });
+    assert.deepEqual(await processCampaignBatch(send, 15_000, insideWindow), { processed: 2 });
     assert.equal(row.recipients[0].status, 'skipped');
     assert.equal(row.recipients[1].status, 'sent');
     assert.equal(row.recipients[2].status, 'pending');
@@ -95,7 +97,7 @@ test('a crash after the last recipient is reconciled into manual review', async 
   });
   mock.method(RecoveryCampaign, 'findOne', () => ({ sort: async () => row }));
   try {
-    assert.deepEqual(await processCampaignBatch(), { processed: 0 });
+    assert.deepEqual(await processCampaignBatch(undefined, undefined, insideWindow), { processed: 0 });
     assert.equal(updates.length, 2);
     assert.deepEqual((updates[1] as unknown[])[1], { $set: { status: 'needs_review' } });
   } finally { mock.restoreAll(); }
@@ -109,5 +111,16 @@ test('one phone opt-out suppresses every matching inscription in the candidate l
   try {
     const result = await listCandidates();
     assert.deepEqual(result.rows.map(row => row.contactPermission), [false, false]);
+  } finally { mock.restoreAll(); }
+});
+
+test('outside 09-20 Argentina time a batch neither claims a campaign nor sends', async () => {
+  const claim = mock.fn(async () => campaign());
+  mock.method(RecoveryCampaign, 'findOneAndUpdate', claim);
+  const send = mock.fn(async () => true);
+  try {
+    assert.deepEqual(await processCampaignBatch(send, 15_000, new Date('2026-12-03T07:00:00Z')), { processed: 0 });
+    assert.equal(claim.mock.callCount(), 0);
+    assert.equal(send.mock.callCount(), 0);
   } finally { mock.restoreAll(); }
 });
