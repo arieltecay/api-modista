@@ -26,7 +26,7 @@ class CarouselController {
       if (cached) return res.status(200).json(cached);
 
       const slides = await CarouselService.getActiveSlides();
-      cache.set(cacheKey, slides, 600); // 10 min
+      cache.set(cacheKey, slides, 60); // 1 min: publishAt/expireAt se respetan con poco desfase
       res.status(200).json(slides);
     } catch (error) {
       next(error);
