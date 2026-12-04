@@ -16,7 +16,7 @@ class CarouselService {
       ]
     })
       // Solo lo que muestra la home: nunca `imagePublicId` ni datos de administración.
-      .select('title subtitle imageUrl link buttonText order')
+      .select('title subtitle imageUrl link buttonText')
       .sort({ order: 1 })
       .lean<ActiveCarouselSlide[]>();
   }

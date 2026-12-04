@@ -25,6 +25,5 @@ export interface ActiveCarouselSlide {
   imageUrl: string;
   link: string;
   buttonText: string;
-  order: number;
   subtitle?: string;
 }
