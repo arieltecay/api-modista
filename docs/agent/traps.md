@@ -108,3 +108,5 @@
 - La baja y el rebote comparan el email exacto: las inscripciones nuevas lo guardan en minúsculas, las viejas pueden no. Contar emails con mayúsculas antes de activar el cron. Evidencia: `services/ReviewRequests/index.ts` (`blockedEmails`).
 - Nunca `\S+@\S+` en regex sobre texto del usuario: tarda segundos con un comentario lleno de `@`. Evidencia: `services/Reviews/moderation.ts`.
 - Las URL que loguea `server.js` pasan por `redactUrl`: el `?secret=` del webhook de Brevo llegaba a Axiom en un 404 o un error. Vercel igual guarda la query en sus logs de acceso: si se filtra, rotar `EMAIL_WEBHOOK_SECRET`.
+- En la plantilla del pedido de reseña, el asunto lleva nombre y curso en texto plano y el HTML los lleva escapados (`escapeHtml`): no mezclar los dos. Evidencia: `services/ReviewRequests/mail.ts` (`COPY`).
+- `npm run dev` (ts-node) se cae al arrancar: para probar local, `npm run build` y `node dist/server.js` desde `api/` (las plantillas se leen relativas al cwd). Un script suelto que manda por Brevo no termina solo: la conexión SMTP queda abierta.

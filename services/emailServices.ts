@@ -37,6 +37,8 @@ interface EmailOptions {
    */
   channel?: 'transactional' | 'campaign';
   headers?: Record<string, string>;
+  /** Name shown as the campaign sender; the address is always `CAMPAIGN_EMAIL_FROM`. */
+  fromName?: string;
 }
 
 const CAMPAIGN_VARS = ['CAMPAIGN_SMTP_HOST', 'CAMPAIGN_SMTP_USER', 'CAMPAIGN_SMTP_PASS', 'CAMPAIGN_EMAIL_FROM'] as const;
@@ -70,7 +72,7 @@ const getCampaignTransport = (): nodemailer.Transporter => {
  * @param {string} options.templateName - El nombre del archivo de la plantilla (sin .html).
  * @param {object} options.data - Un objeto con los datos para rellenar la plantilla.
  */
-export const sendEmail = async ({ to, subject, templateName, data, channel = 'transactional', headers }: EmailOptions): Promise<void> => {
+export const sendEmail = async ({ to, subject, templateName, data, channel = 'transactional', headers, fromName = 'Modista App' }: EmailOptions): Promise<void> => {
   // 1. Renderizar el contenido HTML usando el servicio de plantillas
   const htmlContent = await renderTemplate(templateName, data);
 
@@ -84,7 +86,7 @@ export const sendEmail = async ({ to, subject, templateName, data, channel = 'tr
     await fs.writeFile(filePath, htmlContent);
     logger.info(`📧 Correo simulado para ${to} guardado en: ${filePath}`);
   } else if (channel === 'campaign') {
-    const from = `"Modista App" <${process.env.CAMPAIGN_EMAIL_FROM}>`;
+    const from = `"${fromName}" <${process.env.CAMPAIGN_EMAIL_FROM}>`;
     await getCampaignTransport().sendMail({ from, to, subject, html: htmlContent, headers });
   } else {
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
