@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Pedido de reseña por mail: cron diario a compradoras con acceso entregado hace 7+ días, un recordatorio, baja con un clic y métricas de Brevo; envío manual desde el admin (`/api/review-requests`). (feat/review-request-emails)
 - Reseñas de cursos: 1 a 5 estrellas con comentario desde un link único por inscripción pagada; quedan pendientes hasta que una admin las aprueba (`/api/reviews`). (feat/course-reviews)
 - Seguridad: una inscripción pública ya no puede fijar su estado de pago, notificaciones ni el link de reseña desde el body. (feat/course-reviews)
 - Seguridad: las rutas de administración de testimonios ahora exigen rol admin, no solo sesión. (feat/course-reviews)

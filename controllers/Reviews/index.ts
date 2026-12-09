@@ -7,6 +7,7 @@ import {
   moderateReview,
   submitReview,
 } from '../../services/Reviews/index.js';
+import { optOutByToken } from '../../services/ReviewRequests/index.js';
 import { isHoneypotTriggered } from '../inscriptions/honeypot.js';
 import { adminListQuery, courseQuery, moderateBody, submitBody, tokenParam } from './schemas.js';
 
@@ -71,6 +72,17 @@ export const reviewsController = {
     } else {
       res.status(404).json(NOT_FOUND);
     }
+  },
+
+  /** Public, from the email footer: no more review requests to this email, for any course. */
+  unsubscribe: async (req: Request, res: Response): Promise<void> => {
+    setPrivate(res);
+    const token = tokenParam.safeParse(req.params.token);
+    if (!token.success || !(await optOutByToken(token.data))) {
+      res.status(404).json(NOT_FOUND);
+      return;
+    }
+    res.status(200).json({ success: true });
   },
 
   /** Admin: reviews of one status, with counts per status. */

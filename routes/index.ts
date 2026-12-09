@@ -29,6 +29,7 @@ import invoicesRoutes from './invoices/index.js';
 import invoicesCronRoutes from './invoices/cron.js';
 import couponsRoutes from './Coupons/index.js';
 import reviewsRoutes from './Reviews/index.js';
+import reviewRequestsRoutes, { createReviewRequestsCronRouter } from './ReviewRequests/index.js';
 import diagnosticsRoutes from './Diagnostics/index.js';
 import { adminRouter as recoveryCampaignRoutes, cronRouter as recoveryCampaignCron } from './RecoveryCampaign/index.js';
 
@@ -70,6 +71,7 @@ router.use('/payment', paymentRoutes);
 router.use('/invoices', invoicesRoutes);
 router.use('/coupons', couponsRoutes);
 router.use('/reviews', reviewsRoutes);
+router.use('/review-requests', reviewRequestsRoutes);
 router.use('/email', emailRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/analytics', analyticsRoutes);
@@ -84,6 +86,7 @@ router.use('/admin/acquisition', acquisitionReportsRoutes);
 // Cron jobs (Vercel Cron invoca estos endpoints; protegidos con CRON_SECRET)
 router.use('/cron/invoices', invoicesCronRoutes);
 router.use('/cron/recovery-campaigns', recoveryCampaignCron);
+router.use('/cron/review-requests', createReviewRequestsCronRouter());
 router.use('/cron', cronRoutes);
 
 export default router;

@@ -168,3 +168,14 @@ test('the admin patch validates its body and answers 404 for unknown reviews', a
   assert.equal((await server.patch(`/api/reviews/admin/${id}`, { status: 'approved' }, adminHeaders)).status, 404);
   assert.equal((await server.get('/api/reviews/admin?status=nope', adminHeaders)).status, 400);
 });
+
+// ---- public: opt-out ----
+
+test('the opt-out link stops the emails; an unknown token is a 404', async () => {
+  const token = await paidToken();
+
+  assert.equal((await server.post(`/api/reviews/token/${token}/unsubscribe`, {})).status, 200);
+  const inscription = await Inscription.findOne({ 'reviewRequest.token': token }).lean();
+  assert.equal(inscription?.reviewRequest?.status, 'opted_out');
+  assert.equal((await server.post(`/api/reviews/token/${'f'.repeat(64)}/unsubscribe`, {})).status, 404);
+});
