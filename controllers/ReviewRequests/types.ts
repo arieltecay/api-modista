@@ -8,8 +8,11 @@ export interface ReviewRequestDepsEmail {
   kind: 'first' | 'reminder';
 }
 
-/** What the routes need from the outside; tests replace both. */
+/** What the routes need from the outside; tests replace them. */
 export interface ReviewRequestDeps {
   send: (email: ReviewRequestDepsEmail) => Promise<void>;
+  /** Brevo is set up: enough for the admin to send one request by hand. */
   isConfigured: () => boolean;
+  /** The daily cron may write to every eligible buyer (`REVIEW_REQUESTS_ENABLED`). */
+  isAutoSendEnabled: () => boolean;
 }

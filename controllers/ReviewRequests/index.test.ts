@@ -13,6 +13,7 @@ let userHeaders: Record<string, string>;
 const sent: ReviewRequestEmail[] = [];
 let failSend = false;
 let configured = true;
+let autoSend = true;
 
 before(async () => {
   process.env.JWT_SECRET = 'test-secret'; // read when the auth middleware is imported
@@ -28,6 +29,7 @@ before(async () => {
       sent.push(email);
     },
     isConfigured: () => configured,
+    isAutoSendEnabled: () => autoSend,
   };
   stopDb = await startTestDb();
   await Inscription.init();
@@ -45,6 +47,7 @@ beforeEach(async () => {
   sent.length = 0;
   failSend = false;
   configured = true;
+  autoSend = true;
   process.env.CRON_SECRET = 'cron-secret';
   process.env.EMAIL_WEBHOOK_SECRET = 'hook-secret';
 });
@@ -118,6 +121,18 @@ test('manual send is refused while the campaign mail is not configured', async (
   configured = false;
   assert.equal((await server.post(`/api/review-requests/${String(inscription._id)}/send`, {}, adminHeaders)).status, 503);
   assert.equal(sent.length, 0);
+});
+
+test('with the automatic switch off, the admin can still send one request by hand', async () => {
+  const inscription = await paid();
+  autoSend = false;
+
+  const cron = await server.get('/api/cron/review-requests', { authorization: 'Bearer cron-secret' });
+  assert.deepEqual(body(cron), { success: true, skipped: 'disabled' });
+  assert.equal(sent.length, 0);
+
+  assert.equal((await server.post(`/api/review-requests/${String(inscription._id)}/send`, {}, adminHeaders)).status, 200);
+  assert.equal(sent.length, 1);
 });
 
 // ---- provider webhook ----

@@ -1,7 +1,7 @@
 import { isCampaignEmailConfigured } from '../emailServices.js';
 
 /**
- * Review emails need Brevo AND the explicit switch: Brevo may be set up before the review page
- * (`/resena/:token`) is live, and every link would open a 404.
+ * The daily cron needs Brevo AND the explicit switch: with it on, every eligible buyer gets the email.
+ * The admin's manual send needs only Brevo (`isCampaignEmailConfigured`), so one test email can go out first.
  */
 export const isReviewRequestsEnabled = (): boolean => process.env.REVIEW_REQUESTS_ENABLED === 'true' && isCampaignEmailConfigured();

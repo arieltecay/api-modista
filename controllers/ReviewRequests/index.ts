@@ -26,7 +26,7 @@ const digest = (value: string) => crypto.createHash('sha256').update(value).dige
 const sameSecret = (given: unknown, expected: string): boolean =>
   typeof given === 'string' && crypto.timingSafeEqual(digest(given), digest(expected));
 
-export const createReviewRequestsController = ({ send, isConfigured }: ReviewRequestDeps) => ({
+export const createReviewRequestsController = ({ send, isConfigured, isAutoSendEnabled }: ReviewRequestDeps) => ({
   /** Admin: the funnel of the "Envíos de mails" tab and whether sending is possible at all. */
   summary: async (req: Request, res: Response): Promise<void> => {
     const parsed = summaryQuery.safeParse(req.query);
@@ -91,6 +91,10 @@ export const createReviewRequestsController = ({ send, isConfigured }: ReviewReq
     if (!isConfigured()) {
       logger.warn('review_request.batch skipped: campaign email not configured');
       res.status(200).json({ success: true, skipped: 'not_configured' });
+      return;
+    }
+    if (!isAutoSendEnabled()) {
+      res.status(200).json({ success: true, skipped: 'disabled' });
       return;
     }
     const result = await runReviewRequestBatch({ now: new Date(), limit: CRON_BATCH_LIMIT, send });
