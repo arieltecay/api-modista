@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 - Mail de pedido de reseña más humano: firma de Mica, asunto con nombre y curso, estrellas que abren la reseña ya puntuada y aclara que se publica para ayudar a otras personas. (feat/review-email-human)
+- Pedidos de reseña: una baja o un rebote frenan el mismo email aunque esté escrito con otras mayúsculas, y el límite de un mail por día también. (fix/review-emails-case-insensitive)
 - Reseñas: un reenvío manual fallido ya no duplica el primer mail, el secreto del webhook no llega a los logs y un comentario lleno de `@` no frena el servidor. (feat/review-request-emails)
 - Pedido de reseña por mail: cron diario a compradoras con acceso entregado hace 7+ días, un recordatorio, baja con un clic y métricas de Brevo; envío manual desde el admin (`/api/review-requests`). El cron sale solo con `REVIEW_REQUESTS_ENABLED=true`; el envío manual, con Brevo configurado. (feat/review-request-emails)
 - Reseñas de cursos: 1 a 5 estrellas con comentario desde un link único por inscripción pagada; quedan pendientes hasta que una admin las aprueba (`/api/reviews`). (feat/course-reviews)
