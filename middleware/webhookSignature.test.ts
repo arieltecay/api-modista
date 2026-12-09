@@ -83,3 +83,12 @@ test('outside production a missing secret skips verification', () => {
   const outcome = run({}, { 'data.id': '99' });
   assert.equal(outcome.nextCalled, true);
 });
+
+test('a signed webhook sent to the notification_url with source_news still passes', () => {
+  process.env.MP_WEBHOOK_SECRET = SECRET;
+  const outcome = run(
+    { 'x-signature': `ts=1,v1=${sign('99', 'req-1', '1')}`, 'x-request-id': 'req-1' },
+    { source_news: 'webhooks', 'data.id': '99', type: 'payment' }
+  );
+  assert.equal(outcome.nextCalled, true);
+});

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 - El campo anti-bots pasa a `alt_ref`: un `website` autocompletado por el navegador de TikTok/Facebook ya no bloquea inscripciones reales. (fix/honeypot-autofill)
+- MercadoPago avisa los pagos solo por Webhooks firmados (`source_news=webhooks`): se terminan las notificaciones IPN que fallaban la firma y se reintentaban. (fix/mp-webhook-source-news)
 - `GET /api/carousel/active` se cachea en el CDN como las otras listas públicas y ya no expone `imagePublicId` ni datos de administración. (feat/carousel-active-cache)
 - Campañas de recuperación: los mensajes solo salen de 9 a 20 (hora Argentina); el cron diario de Vercel pasa a las 10:00. (feat/recovery-sending-window)
 - Campañas de recuperación: selección de pendientes con permiso registrado, estimación de costo y envío persistente por WhatsApp. (Campañas WhatsApp)
