@@ -323,3 +323,28 @@ test('two people repricing for the last seat: exactly one gets it and the other 
   assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
   assert.equal(await Inscription.countDocuments({ couponCode: 'MODISTA20' }), 1);
 });
+
+test('a public inscription cannot set its own payment, notification or review fields', async () => {
+  const result = await createInscription(
+    body({
+      paymentStatus: 'paid',
+      paymentDate: new Date(),
+      paymentHistory: [{ amount: 20900, date: new Date() }],
+      paymentSource: 'manual',
+      accessEmailStatus: 'accepted',
+      couponConfirmedAt: new Date(),
+      metaPurchaseFiredAt: new Date(),
+      reviewRequest: { token: 'a'.repeat(64), status: 'sent' },
+    }) as never
+  );
+
+  const saved = await Inscription.findOne().select('+reviewRequest.token').lean();
+  assert.equal(saved?.paymentStatus, 'pending');
+  assert.equal(saved?.paymentDate, undefined);
+  assert.deepEqual(saved?.paymentHistory, []);
+  assert.equal(saved?.paymentSource, null);
+  assert.equal(saved?.accessEmailStatus, undefined);
+  assert.equal(saved?.metaPurchaseFiredAt, null);
+  assert.equal(saved?.reviewRequest, undefined);
+  assert.equal(JSON.stringify(result.data).includes('a'.repeat(64)), false);
+});

@@ -28,6 +28,7 @@ import acquisitionReportsRoutes from './admin/acquisition.js';
 import invoicesRoutes from './invoices/index.js';
 import invoicesCronRoutes from './invoices/cron.js';
 import couponsRoutes from './Coupons/index.js';
+import reviewsRoutes from './Reviews/index.js';
 import diagnosticsRoutes from './Diagnostics/index.js';
 import { adminRouter as recoveryCampaignRoutes, cronRouter as recoveryCampaignCron } from './RecoveryCampaign/index.js';
 
@@ -68,6 +69,7 @@ router.use('/notification', notificationRoutes);
 router.use('/payment', paymentRoutes);
 router.use('/invoices', invoicesRoutes);
 router.use('/coupons', couponsRoutes);
+router.use('/reviews', reviewsRoutes);
 router.use('/email', emailRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/analytics', analyticsRoutes);

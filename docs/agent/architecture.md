@@ -17,3 +17,4 @@
 - `services/invoicing/manual.ts` reutiliza emisión ARCA y correo para pagos manuales; el listado de inscripciones incorpora `invoiceStatus` por página.
 - `models/WhatsAppDelivery` + `services/WhatsAppDelivery/`: un registro por mensaje saliente (`wamid` único). `trackOutbound` lo crea al enviar texto o plantilla; `applyStatuses` (webhook) fija `deliveredAt`/`readAt`/`failedAt` con `$min` y guarda `pricing`/`error`. `services/WhatsAppMetaAnalytics/` consulta a Meta `pricing_analytics` y `template_analytics`. Ambos se exponen en `controllers/WhatsAppStats`.
 
+- `models/Review` (+ `rules.ts`) y `services/Reviews/` (`index.ts` datos, `moderation.ts` puro: marca insultos, links y contactos). `controllers/Reviews` (Zod + HTTP) y `routes/Reviews` (`/api/reviews`). El pedido de reseña vive en `Inscription.reviewRequest`.

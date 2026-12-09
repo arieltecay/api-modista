@@ -87,6 +87,26 @@ export const paymentRetryLimiter = rateLimit({
     message: { success: false, message: 'Demasiados intentos, esperá unos minutos' },
 });
 
+// Link de reseña del mail: una persona lo abre y envía pocas veces; el tope frena el barrido de tokens y el spam.
+export const reviewTokenLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    store: new MongoRateLimitStore({ prefix: 'review-token' }),
+    passOnStoreError: true,
+    message: { success: false, message: 'Demasiados intentos, esperá unos minutos' },
+});
+
+// Reseñas aprobadas de un curso: el CDN absorbe casi todo; esto frena a quien lo saltee.
+export const reviewListLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 100,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Demasiadas solicitudes, intentá de nuevo en 15 minutos' },
+});
+
 // «¿Mostrar el campo de cupón?»: se pregunta al abrir el formulario de un curso; el tope frena el barrido por scripts.
 export const couponAvailabilityLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
