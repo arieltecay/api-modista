@@ -262,6 +262,15 @@ test('a failed manual send is reported and left as failed', async () => {
   assert.equal((await requestOf(inscription._id))?.status, 'failed');
 });
 
+test('a failed manual resend never makes the cron send the first email again', async () => {
+  const inscription = await paid({ reviewRequest: { status: 'sent', sentAt: daysAgo(3), attempts: 1 } });
+  await sendReviewRequestNow(String(inscription._id), 'a', { now: NOW, send: recorder(true).send });
+
+  const { sent, send } = recorder();
+  for (const days of [1, 2, 8]) await runReviewRequestBatch({ now: new Date(NOW.getTime() + days * DAY), limit: 10, send });
+  assert.equal(sent.length, 0);
+});
+
 // ---- opt-out and provider events ----
 
 test('opting out with the link token stops every future email', async () => {

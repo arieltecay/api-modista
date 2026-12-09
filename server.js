@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import compression from 'compression';
 import { logger } from './services/logger.js';
+import { redactUrl } from './utils/logRedaction/index.js';
 import connectDB from './config/db.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -111,9 +112,9 @@ app.use((req, res, next) => {
         userAgent: req.headers['user-agent'],
         referer: req.headers['referer'],
         method: req.method,
-        url: req.originalUrl
+        url: redactUrl(req.originalUrl)
     };
-    logger.warn(`Ruta no encontrada (404): ${req.method} ${req.originalUrl}`, context);
+    logger.warn(`Ruta no encontrada (404): ${req.method} ${context.url}`, context);
     res.status(404).json({
         success: false,
         message: `La ruta ${req.originalUrl} no existe en este servidor.`
@@ -126,8 +127,8 @@ app.use((err, req, res, next) => {
         ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress,
         userAgent: req.headers['user-agent'],
         method: req.method,
-        // El token de una factura pública es su llave: nunca a los logs.
-        url: req.originalUrl.replace(/[a-f0-9]{64}/g, '[token]'),
+        // Los tokens de factura y reseña y el secreto del webhook de Brevo son llaves: nunca a los logs.
+        url: redactUrl(req.originalUrl),
         // El secreto del webhook de Brevo viaja en la query: nunca a los logs.
         query: req.query?.secret ? { ...req.query, secret: '[redacted]' } : req.query,
         // Evitamos loguear bodies extremadamente pesados o sensibles si fuera necesario, 

@@ -36,6 +36,9 @@ const underMaxAttempts = { 'reviewRequest.attempts': { $not: { $gte: MAX_ATTEMPT
  * Paid buyers whose access email was accepted, 7 days to a year ago, without a review, and never asked —
  * or whose last attempt failed on an earlier day, or got stuck in `sending` (the function died mid-send).
  */
+/** Retries are only for a first email that never went out: a failed manual resend must not trigger another one. */
+const neverSent = { ...underMaxAttempts, 'reviewRequest.sentAt': { $exists: false } };
+
 const eligibleFilter = (now: Date, skipEmails: string[]) => ({
   paymentStatus: 'paid',
   accessEmailStatus: 'accepted',
@@ -44,8 +47,8 @@ const eligibleFilter = (now: Date, skipEmails: string[]) => ({
   email: { $nin: skipEmails },
   $or: [
     { 'reviewRequest.status': { $exists: false } },
-    { 'reviewRequest.status': 'failed', 'reviewRequest.claimedAt': { $lte: before(now, ONE_EMAIL_PER_HOURS * HOUR) }, ...underMaxAttempts },
-    { 'reviewRequest.status': 'sending', 'reviewRequest.claimedAt': { $lte: before(now, STUCK_SENDING_MINUTES * MINUTE) }, ...underMaxAttempts },
+    { 'reviewRequest.status': 'failed', 'reviewRequest.claimedAt': { $lte: before(now, ONE_EMAIL_PER_HOURS * HOUR) }, ...neverSent },
+    { 'reviewRequest.status': 'sending', 'reviewRequest.claimedAt': { $lte: before(now, STUCK_SENDING_MINUTES * MINUTE) }, ...neverSent },
   ],
 });
 
