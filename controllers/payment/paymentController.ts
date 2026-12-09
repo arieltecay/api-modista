@@ -4,6 +4,7 @@ import Inscription from '../../models/Inscription.js';
 import { mpPreference, isMercadoPagoConfigured } from '../../services/payments/mpClient.js';
 import { logError, logger } from '../../services/logger.js';
 import { mercadoPagoExpiration, restoreReservation } from '../../services/Coupons/reservation.js';
+import { getNotificationUrl } from '../../services/payments/notificationUrl/index.js';
 
 interface CreatePreferenceBody {
   inscriptionId: string;
@@ -13,13 +14,6 @@ const getFrontendUrl = (): string => {
   if (process.env.FRONTEND_URL) return process.env.FRONTEND_URL.replace(/\/+$/, '');
   const corsOrigin = process.env.CORS_ORIGIN?.split(',')[0];
   return (corsOrigin || 'http://localhost:5173').replace(/\/+$/, '');
-};
-
-const getNotificationUrl = (): string => {
-  const base = process.env.MP_NOTIFICATION_URL || process.env.VITE_API_URL || 'http://localhost:3001';
-  // Normalizar: quitar slashes finales y el path del webhook si alguien lo incluyó en la env.
-  const cleanBase = base.replace(/\/+$/, '').replace(/\/api\/payment\/webhook$/, '');
-  return `${cleanBase}/api/payment/webhook`;
 };
 
 /**

@@ -12,18 +12,12 @@ import { couponNotValidError, priceInscription } from './couponPricing.js';
 import { publicInscriptionView, repriceExistingInscription } from './repricing.js';
 import { confirmationPaymentLink } from './confirmationPaymentLink.js';
 import { ENROLLMENT_CHECKOUT_EVENT } from '../EnrollmentLogs/index.js';
+import { getNotificationUrl } from '../payments/notificationUrl/index.js';
 
 const getFrontendUrl = (): string => {
   if (process.env.FRONTEND_URL) return process.env.FRONTEND_URL.replace(/\/+$/, '');
   const corsOrigin = process.env.CORS_ORIGIN?.split(',')[0];
   return (corsOrigin || 'http://localhost:5173').replace(/\/+$/, '');
-};
-
-const getNotificationUrl = (): string => {
-  const base = process.env.MP_NOTIFICATION_URL || process.env.VITE_API_URL || 'http://localhost:3001';
-  // Normalizar: quitar slashes finales y el path del webhook si alguien lo incluyó en la env.
-  const cleanBase = base.replace(/\/+$/, '').replace(/\/api\/payment\/webhook$/, '');
-  return `${cleanBase}/api/payment/webhook`;
 };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
