@@ -27,3 +27,9 @@ test('links and phone numbers are flagged as spam', () => {
 test('a text can carry several flags at once', () => {
   assert.deepEqual(moderationFlags('estafa, vean www.otro.com'), ['profanity', 'link']);
 });
+
+test('a missing space after a period, years and prices are not links or phones', () => {
+  for (const text of ['Excelente curso.Me encantó', 'Lo hice en 2024-2025', 'pagué 20.900 y valió 100.000 más']) {
+    assert.deepEqual(moderationFlags(text), [], text);
+  }
+});

@@ -13,6 +13,7 @@ import { publicInscriptionView, repriceExistingInscription } from './repricing.j
 import { confirmationPaymentLink } from './confirmationPaymentLink.js';
 import { ENROLLMENT_CHECKOUT_EVENT } from '../EnrollmentLogs/index.js';
 import { getNotificationUrl } from '../payments/notificationUrl/index.js';
+import { SERVER_OWNED_FIELDS } from './serverOwnedFields/index.js';
 
 const getFrontendUrl = (): string => {
   if (process.env.FRONTEND_URL) return process.env.FRONTEND_URL.replace(/\/+$/, '');
@@ -78,6 +79,7 @@ export const createInscription = async (body: InscriptionBody): Promise<CreateIn
 
   const inscriptionData: InscriptionBody = {
     ...body,
+    ...SERVER_OWNED_FIELDS,
     email: normalizedEmail,
     courseTitle,
     coursePrice,

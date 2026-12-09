@@ -16,15 +16,17 @@ const INSULT_WORDS = new Set([
 /** Digits and symbols used to dodge filters ("p3l0tud0"). */
 const LOOKALIKES: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', $: 's' };
 
-const LINK = /(https?:\/\/|www\.)|\b[a-z0-9-]+\.(com|net|org|ar|io|info|xyz|ly|me)\b/i;
-const PHONE = /(?:\d[\s.-]?){8,}/;
+/** Lowercase domains only: "curso.Me encantó" (a missing space on a phone) is not a link. */
+const LINK = /(https?:\/\/|www\.)|\b[a-z0-9-]{2,}\.(com|net|org|ar|io|info|xyz|ly)\b/;
+/** 10+ digits (Argentine mobile with area code); years ("2024-2025") and prices stay below. */
+const PHONE = /(?:\d[\s.-]?){10,}/;
 const EMAIL = /\S+@\S+\.\S+/;
 
 const words = (text: string): string[] =>
   text
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[0134578@$]/g, (char) => LOOKALIKES[char] ?? char)
     .split(/[^a-z]+/)
     .filter(Boolean);
