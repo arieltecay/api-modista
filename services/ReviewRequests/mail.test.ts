@@ -19,7 +19,7 @@ test('the message goes through the campaign channel, tagged with the inscription
     assert.equal(message.headers['List-Unsubscribe'], `<https://modista-app.com/resena/${TOKEN}/baja>`);
     assert.equal(message.data.reviewUrl, `https://modista-app.com/resena/${TOKEN}`);
     assert.equal(message.data.unsubscribeUrl, `https://modista-app.com/resena/${TOKEN}/baja`);
-    assert.equal(message.data.nombre, 'Lucía &lt;b&gt;');
+    assert.equal(message.data.name, 'Lucía &lt;b&gt;');
     assert.equal(message.data.courseTitle, 'Curso &#36;&amp; Online');
   } finally {
     if (previous === undefined) delete process.env.FRONTEND_URL;

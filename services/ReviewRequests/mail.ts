@@ -32,7 +32,7 @@ export const buildReviewRequestMessage = (email: ReviewRequestEmail) => {
     data: {
       heading: copy.heading,
       intro: copy.intro,
-      nombre: escapeHtml(email.nombre),
+      name: escapeHtml(email.nombre),
       courseTitle: escapeHtml(email.courseTitle),
       reviewUrl,
       unsubscribeUrl,
