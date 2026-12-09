@@ -26,7 +26,11 @@ const reviewUrls = (token: string) => {
   return { reviewUrl: base, unsubscribeUrl: `${base}/baja` };
 };
 
-const firstName = (nombre: string): string => nombre.trim().split(/\s+/)[0] || nombre;
+/** First word only, capitalized: buyers type `ARIEL` or `ariel` and the subject shows it. */
+const firstName = (nombre: string): string => {
+  const word = (nombre.trim().split(/\s+/)[0] || nombre).toLocaleLowerCase('es');
+  return word.charAt(0).toLocaleUpperCase('es') + word.slice(1);
+};
 
 /** Five tappable stars: each opens the review page with that rating already chosen. */
 const starLinks = (reviewUrl: string): string =>

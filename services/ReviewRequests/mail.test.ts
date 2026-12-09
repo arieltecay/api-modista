@@ -32,6 +32,11 @@ test('the subject is personal: first name and course, as plain text', () => {
   assert.equal(subject, 'Ariel, ¿nos contás cómo te fue con "Camisas & más"?');
 });
 
+test('the first name is capitalized however it was typed', () => {
+  assert.ok(buildReviewRequestMessage({ ...email, nombre: 'ARIEL josé' }).subject.startsWith('Ariel, '));
+  assert.ok(buildReviewRequestMessage({ ...email, nombre: 'ángela' }).subject.startsWith('Ángela, '));
+});
+
 test('it is signed by Mica and sent under her name', () => {
   const message = buildReviewRequestMessage(email);
   assert.equal(message.fromName, 'Mica de Modista App');
