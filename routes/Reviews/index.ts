@@ -12,6 +12,7 @@ export const createReviewsRouter = (): Router => {
   // Público con token: el link del mail. Sin token válido no hay formulario.
   router.get('/token/:token', reviewTokenLimiter, reviewsController.getInvitation);
   router.post('/token/:token', reviewTokenLimiter, reviewsController.submit);
+  router.post('/token/:token/unsubscribe', reviewTokenLimiter, reviewsController.unsubscribe);
 
   router.use('/admin', authenticateToken, requireAdmin);
   router.get('/admin', reviewsController.listForAdmin);

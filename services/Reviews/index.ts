@@ -65,6 +65,13 @@ export const getReviewInvitation = async (token: string): Promise<ReviewInvitati
   };
 };
 
+/** Stops every review email for this inscription; keeps the first date if it was already set. */
+const markReviewed = (inscriptionId: unknown) =>
+  Inscription.updateOne(
+    { _id: inscriptionId, 'reviewRequest.reviewedAt': { $exists: false } },
+    { $set: { 'reviewRequest.reviewedAt': new Date() } }
+  );
+
 /** Stores the review as pending; the unique index on the inscription stops a second one. */
 export const submitReview = async (token: string, input: ReviewInput): Promise<SubmitReviewResult> => {
   const inscription = await findByToken(token);
@@ -78,13 +85,15 @@ export const submitReview = async (token: string, input: ReviewInput): Promise<S
       displayName: buildDisplayName(inscription.nombre, inscription.apellido),
       flags: moderationFlags(input.comment),
     });
-    await Inscription.updateOne({ _id: inscription._id }, { $set: { 'reviewRequest.reviewedAt': new Date() } });
+    await markReviewed(inscription._id);
     const review = created.toObject() as unknown as StoredReview;
     logger.info('review.submitted', { courseId: review.courseId, rating: review.rating, flags: review.flags });
     return { ok: true, review };
   } catch (error) {
-    if ((error as { code?: number }).code === DUPLICATE_KEY) return { ok: false, reason: 'already_reviewed' };
-    throw error;
+    if ((error as { code?: number }).code !== DUPLICATE_KEY) throw error;
+    // The review exists: repair the mark in case it was lost after the insert, so no reminder goes out.
+    await markReviewed(inscription._id);
+    return { ok: false, reason: 'already_reviewed' };
   }
 };
 

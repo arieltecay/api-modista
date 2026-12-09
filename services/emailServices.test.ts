@@ -18,3 +18,26 @@ test('file mode is not provider acceptance, including in production', () => {
     else process.env.NODE_ENV = previousEnvironment;
   }
 });
+
+test('campaign mail never falls back to the transactional account', async () => {
+  const saved = { ...process.env };
+  try {
+    process.env.EMAIL_MODE = 'smtp';
+    process.env.EMAIL_USER = 'gmail-user';
+    process.env.EMAIL_PASS = 'gmail-pass';
+    for (const name of ['CAMPAIGN_SMTP_HOST', 'CAMPAIGN_SMTP_USER', 'CAMPAIGN_SMTP_PASS', 'CAMPAIGN_EMAIL_FROM']) process.env[name] = '';
+    const { isCampaignEmailConfigured, sendEmail } = await import('./emailServices.js');
+
+    assert.equal(isCampaignEmailConfigured(), false);
+    await assert.rejects(
+      sendEmail({ to: 'x@example.com', subject: 's', templateName: 'reviewRequest', data: {}, channel: 'campaign' }),
+      /CAMPAIGN_SMTP/
+    );
+
+    Object.assign(process.env, { CAMPAIGN_SMTP_HOST: 'smtp-relay.brevo.com', CAMPAIGN_SMTP_USER: 'u', CAMPAIGN_SMTP_PASS: 'p', CAMPAIGN_EMAIL_FROM: 'hola@modista-app.com' });
+    assert.equal(isCampaignEmailConfigured(), true);
+  } finally {
+    for (const name of Object.keys(process.env)) if (!(name in saved)) delete process.env[name];
+    Object.assign(process.env, saved);
+  }
+});

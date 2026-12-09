@@ -132,6 +132,16 @@ test('one review per inscription: the second one is rejected', async () => {
   assert.equal(await Review.countDocuments(), 1);
 });
 
+test('sending again repairs the "reviewed" mark if it was lost, so no reminder goes out', async () => {
+  const inscription = await createInscription();
+  const token = (await issueReviewToken(String(inscription._id)))!;
+  assert.equal((await submitReview(token, validInput)).ok, true);
+  await Inscription.updateOne({ _id: inscription._id }, { $unset: { 'reviewRequest.reviewedAt': 1 } });
+
+  assert.deepEqual(await submitReview(token, validInput), { ok: false, reason: 'already_reviewed' });
+  assert.ok((await Inscription.findById(inscription._id).lean())?.reviewRequest?.reviewedAt);
+});
+
 test('a review with insults or links is kept but flagged for the admin', async () => {
   const review = await reviewFor({}, { ...validInput, comment: 'Una estafa, vean www.spam.com' });
   assert.deepEqual(review?.flags, ['profanity', 'link']);

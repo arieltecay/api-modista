@@ -20,7 +20,8 @@ const LOOKALIKES: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 
 const LINK = /(https?:\/\/|www\.)|\b[a-z0-9-]{2,}\.(com|net|org|ar|io|info|xyz|ly)\b/;
 /** 10+ digits (Argentine mobile with area code); years ("2024-2025") and prices stay below. */
 const PHONE = /(?:\d[\s.-]?){10,}/;
-const EMAIL = /\S+@\S+\.\S+/;
+/** No `\S+` around the `@`: that form backtracks for seconds on a comment full of `@`. */
+const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 
 const words = (text: string): string[] =>
   text

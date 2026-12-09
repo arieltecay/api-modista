@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+- Reseñas: un reenvío manual fallido ya no duplica el primer mail, el secreto del webhook no llega a los logs y un comentario lleno de `@` no frena el servidor. (feat/review-request-emails)
+- Pedido de reseña por mail: cron diario a compradoras con acceso entregado hace 7+ días, un recordatorio, baja con un clic y métricas de Brevo; envío manual desde el admin (`/api/review-requests`). El cron sale solo con `REVIEW_REQUESTS_ENABLED=true`; el envío manual, con Brevo configurado. (feat/review-request-emails)
 - Reseñas de cursos: 1 a 5 estrellas con comentario desde un link único por inscripción pagada; quedan pendientes hasta que una admin las aprueba (`/api/reviews`). (feat/course-reviews)
 - Seguridad: una inscripción pública ya no puede fijar su estado de pago, notificaciones ni el link de reseña desde el body. (feat/course-reviews)
 - Seguridad: las rutas de administración de testimonios ahora exigen rol admin, no solo sesión. (feat/course-reviews)

@@ -31,7 +31,34 @@ interface EmailOptions {
   subject: string;
   templateName: string;
   data: Record<string, string>;
+  /**
+   * `campaign` (pedidos de reseña) sale solo por `CAMPAIGN_SMTP_*` (Brevo): nunca por la cuenta de los
+   * mails de acceso, para que un rebote o una queja de spam no afecte a esos envíos.
+   */
+  channel?: 'transactional' | 'campaign';
+  headers?: Record<string, string>;
 }
+
+const CAMPAIGN_VARS = ['CAMPAIGN_SMTP_HOST', 'CAMPAIGN_SMTP_USER', 'CAMPAIGN_SMTP_PASS', 'CAMPAIGN_EMAIL_FROM'] as const;
+
+export const isCampaignEmailConfigured = (): boolean => CAMPAIGN_VARS.every((name) => Boolean(process.env[name]));
+
+let campaignTransporter: nodemailer.Transporter | undefined;
+
+/** Brevo SMTP relay (587 + STARTTLS by default); created on first use so tests and file mode never open it. */
+const getCampaignTransport = (): nodemailer.Transporter => {
+  if (!isCampaignEmailConfigured()) {
+    throw new Error(`Faltan las variables ${CAMPAIGN_VARS.join(', ')} para enviar mails de campaña.`);
+  }
+  campaignTransporter ??= nodemailer.createTransport({
+    host: process.env.CAMPAIGN_SMTP_HOST,
+    pool: true, // un lote reutiliza la conexión en vez de abrir una por mail
+    port: Number(process.env.CAMPAIGN_SMTP_PORT ?? 587),
+    secure: process.env.CAMPAIGN_SMTP_PORT === '465',
+    auth: { user: process.env.CAMPAIGN_SMTP_USER, pass: process.env.CAMPAIGN_SMTP_PASS },
+  });
+  return campaignTransporter;
+};
 
 /**
  * Envía un correo electrónico basado en una plantilla.
@@ -43,7 +70,7 @@ interface EmailOptions {
  * @param {string} options.templateName - El nombre del archivo de la plantilla (sin .html).
  * @param {object} options.data - Un objeto con los datos para rellenar la plantilla.
  */
-export const sendEmail = async ({ to, subject, templateName, data }: EmailOptions): Promise<void> => {
+export const sendEmail = async ({ to, subject, templateName, data, channel = 'transactional', headers }: EmailOptions): Promise<void> => {
   // 1. Renderizar el contenido HTML usando el servicio de plantillas
   const htmlContent = await renderTemplate(templateName, data);
 
@@ -56,6 +83,9 @@ export const sendEmail = async ({ to, subject, templateName, data }: EmailOption
     const filePath = path.join(sentEmailsDir, `${Date.now()}-${to}.html`);
     await fs.writeFile(filePath, htmlContent);
     logger.info(`📧 Correo simulado para ${to} guardado en: ${filePath}`);
+  } else if (channel === 'campaign') {
+    const from = `"Modista App" <${process.env.CAMPAIGN_EMAIL_FROM}>`;
+    await getCampaignTransport().sendMail({ from, to, subject, html: htmlContent, headers });
   } else {
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
       throw new Error('Faltan las credenciales de EMAIL_USER o EMAIL_PASS en las variables de entorno.\n' +

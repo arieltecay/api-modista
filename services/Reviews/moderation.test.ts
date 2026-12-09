@@ -33,3 +33,11 @@ test('a missing space after a period, years and prices are not links or phones',
     assert.deepEqual(moderationFlags(text), [], text);
   }
 });
+
+test('a comment made of @ signs is checked fast (no catastrophic backtracking)', () => {
+  const started = performance.now();
+  moderationFlags('@'.repeat(1000));
+  moderationFlags('a@'.repeat(500));
+  assert.ok(performance.now() - started < 50, 'took too long');
+  assert.ok(moderationFlags('escribime a ana.p@gmail.com').includes('contact'));
+});
