@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+- Reseñas de cursos: 1 a 5 estrellas con comentario desde un link único por inscripción pagada; quedan pendientes hasta que una admin las aprueba (`/api/reviews`). (feat/course-reviews)
+- Seguridad: las rutas de administración de testimonios ahora exigen rol admin, no solo sesión. (feat/course-reviews)
 - El campo anti-bots pasa a `alt_ref`: un `website` autocompletado por el navegador de TikTok/Facebook ya no bloquea inscripciones reales. (fix/honeypot-autofill)
 - MercadoPago avisa los pagos solo por Webhooks firmados (`source_news=webhooks`): se terminan las notificaciones IPN que fallaban la firma y se reintentaban. (fix/mp-webhook-source-news)
 - `GET /api/carousel/active` se cachea en el CDN como las otras listas públicas y ya no expone `imagePublicId` ni datos de administración. (feat/carousel-active-cache)

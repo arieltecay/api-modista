@@ -62,6 +62,20 @@ export interface IInscription extends Document {
   metaViewContentFiredAt?: Date;
   metaInitiateCheckoutFiredAt?: Date;
   metaLeadFiredAt?: Date;
+  reviewRequest?: IReviewRequest;
+}
+
+/** Pedido de reseña por mail: una sola invitación por inscripción pagada. */
+export interface IReviewRequest {
+  /** Sin valor = nunca se pidió. */
+  status?: 'sending' | 'sent' | 'failed' | 'bounced' | 'opted_out';
+  /** Llave del link `/resena/<token>` (256 bits); `select: false`, nunca sale en listados. */
+  token?: string;
+  sentAt?: Date;
+  openedAt?: Date;
+  clickedAt?: Date;
+  reminderSentAt?: Date;
+  reviewedAt?: Date;
 }
 
 // Interface para el modelo con paginación
@@ -246,6 +260,16 @@ const InscriptionSchema = new Schema<IInscription>({
   couponConfirmedAt: { type: Date },
   // Desde cuándo el cupón reserva un lugar (60 min); se renueva al reintentar el pago.
   couponReservedAt: { type: Date },
+  // Pedido de reseña (ver services/Reviews): se crea al emitir el token, no por defecto.
+  reviewRequest: {
+    status: { type: String, enum: ['sending', 'sent', 'failed', 'bounced', 'opted_out'] },
+    token: { type: String, select: false },
+    sentAt: { type: Date },
+    openedAt: { type: Date },
+    clickedAt: { type: Date },
+    reminderSentAt: { type: Date },
+    reviewedAt: { type: Date },
+  },
 }, {
   // Habilitar campos virtuales para que se incluyan en las respuestas JSON
   toJSON: { virtuals: true },
@@ -267,6 +291,10 @@ InscriptionSchema.index({ paymentStatus: 1, fechaInscripcion: -1 });
 InscriptionSchema.index({ nombre: 1, apellido: 1, email: 1 });
 
 InscriptionSchema.index({ email: 1, courseId: 1 }, { unique: true });
+InscriptionSchema.index(
+  { 'reviewRequest.token': 1 },
+  { unique: true, partialFilterExpression: { 'reviewRequest.token': { $type: 'string' } } }
+);
 
 InscriptionSchema.plugin(mongoosePaginate);
 

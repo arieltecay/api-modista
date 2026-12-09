@@ -6,7 +6,7 @@ import {
   updateTestimonial,
   deleteTestimonial
 } from '../../controllers/testimonials/index.js';
-import { authenticateToken } from '../../middleware/authMiddleware.js';
+import { authenticateToken, requireAdmin } from '../../middleware/authMiddleware.js';
 import { publicCache } from '../../middleware/publicCache.js';
 
 const router: Router = express.Router();
@@ -15,9 +15,9 @@ const router: Router = express.Router();
 router.get('/', publicCache(), getTestimonials);
 
 // Rutas protegidas para el admin
-router.get('/all', authenticateToken, getAllTestimonials);
-router.post('/', authenticateToken, createTestimonial);
-router.put('/:id', authenticateToken, updateTestimonial);
-router.delete('/:id', authenticateToken, deleteTestimonial);
+router.get('/all', authenticateToken, requireAdmin, getAllTestimonials);
+router.post('/', authenticateToken, requireAdmin, createTestimonial);
+router.put('/:id', authenticateToken, requireAdmin, updateTestimonial);
+router.delete('/:id', authenticateToken, requireAdmin, deleteTestimonial);
 
 export default router;
