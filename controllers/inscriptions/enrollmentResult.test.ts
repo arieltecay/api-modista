@@ -109,3 +109,29 @@ test('an unexpected error logs only its class, never its message (it can carry w
   assert.equal('reason' in result, false);
   assert.equal(JSON.stringify(result).includes('ana@example.com'), false);
 });
+
+test('a browser that autofills the old `website` field no longer blocks a real person (course and landing)', async () => {
+  const course = await call('createInscription', { ...courseBody, website: 'https://autofill.example' });
+  const landing = await call('createLandingInscription', {
+    fullName: 'Eva Ruiz', email: 'eva@example.com', celular: '3815550000', courseId: courseBody.courseId, website: 'autofill',
+  });
+
+  for (const out of [course, landing]) {
+    assert.equal(out.status, 201);
+    assert.equal(typeof (out.body as { data?: { _id?: unknown } }).data?._id, 'object');
+  }
+  assert.equal(await Inscription.countDocuments(), 2);
+  assert.equal(await Inscription.countDocuments({ website: { $exists: true } }), 0);
+  assert.equal(results().some((r) => r.stage === 'honeypot'), false);
+});
+
+test('the hidden honeypot field still answers a fake success without creating anything', async () => {
+  const landingBody = { fullName: 'Bot Bot', email: 'bot@example.com', celular: '3815550000', courseId: courseBody.courseId };
+  for (const [handler, body] of [['createInscription', courseBody], ['createLandingInscription', landingBody]] as const) {
+    const out = await call(handler, { ...body, alt_ref: 'spam' });
+    assert.equal(out.status, 201);
+    assert.deepEqual((out.body as { data: unknown }).data, { honeypot: true });
+  }
+  assert.equal(await Inscription.countDocuments(), 0);
+  assert.deepEqual(results().map((r) => r.stage), ['honeypot', 'honeypot']);
+});
