@@ -69,6 +69,12 @@ const recentlySent = (now: Date) => {
   return [{ 'reviewRequest.sentAt': { $gte: since } }, { 'reviewRequest.reminderSentAt': { $gte: since } }];
 };
 
+/**
+ * Old inscriptions kept the email as typed (`Ana@x.com` and `ana@x.com` are one person): every query that compares
+ * emails ignores case, or an opt-out on one spelling would not stop the other.
+ */
+const SAME_EMAIL = { locale: 'en', strength: 2 } as const;
+
 /** Emails never to write again: they opted out or bounced on any course. */
 const blockedEmails = () => Inscription.distinct('email', { 'reviewRequest.status': { $in: ['opted_out', 'bounced'] } });
 
@@ -90,7 +96,9 @@ interface Claimed {
  */
 const hasSameDayClash = async (claimed: Claimed, now: Date): Promise<boolean> => {
   const inFlight = { 'reviewRequest.status': 'sending', 'reviewRequest.claimedAt': { $gt: before(now, STUCK_SENDING_MINUTES * MINUTE) } };
-  return Boolean(await Inscription.exists({ _id: { $ne: claimed._id }, email: claimed.email, $or: [...recentlySent(now), inFlight] }));
+  return Boolean(
+    await Inscription.exists({ _id: { $ne: claimed._id }, email: claimed.email, $or: [...recentlySent(now), inFlight] }).collation(SAME_EMAIL)
+  );
 };
 
 const deliver = async (claimed: Claimed, kind: RequestKind, send: ReviewRequestSender): Promise<boolean> => {
@@ -142,7 +150,7 @@ const sendReminders = async ({ now, limit, send }: BatchOptions, state: RunState
     const claimed = await Inscription.findOneAndUpdate(
       reminderFilter(now, state.skip),
       { $set: { 'reviewRequest.reminderSentAt': now } },
-      { sort: { 'reviewRequest.sentAt': 1, _id: 1 }, new: true, projection: CLAIMED_FIELDS }
+      { sort: { 'reviewRequest.sentAt': 1, _id: 1 }, new: true, projection: CLAIMED_FIELDS, collation: SAME_EMAIL }
     ).lean<Claimed>();
     if (!claimed) return;
     state.skip.push(claimed.email);
@@ -160,7 +168,7 @@ const sendFirstRequests = async ({ now, limit, send }: BatchOptions, state: RunS
     const claimed = await Inscription.findOneAndUpdate(
       eligibleFilter(now, state.skip),
       { $set: { 'reviewRequest.status': 'sending', 'reviewRequest.claimedAt': now }, $inc: { 'reviewRequest.attempts': 1 } },
-      { sort: { paymentDate: 1, _id: 1 }, new: true, projection: CLAIMED_FIELDS }
+      { sort: { paymentDate: 1, _id: 1 }, new: true, projection: CLAIMED_FIELDS, collation: SAME_EMAIL }
     ).lean<Claimed>();
     if (!claimed) return;
     state.skip.push(claimed.email);
@@ -219,7 +227,7 @@ export const sendReviewRequestNow = async (
       $set: { 'reviewRequest.status': 'sending', 'reviewRequest.claimedAt': now, 'reviewRequest.sentBy': sentBy },
       $inc: { 'reviewRequest.attempts': 1 },
     },
-    { new: true, projection: CLAIMED_FIELDS }
+    { new: true, projection: CLAIMED_FIELDS, collation: SAME_EMAIL }
   ).lean<Claimed>();
   if (!claimed) {
     return { ok: false, reason: (await Inscription.exists({ _id: inscriptionId })) ? 'not_allowed' : 'not_found' };
@@ -265,7 +273,7 @@ const hasDate = (field: string) => countIf({ $gt: [`$reviewRequest.${field}`, nu
 export const getRequestSummary = async ({ now, courseId }: { now: Date; courseId?: string }): Promise<RequestSummary> => {
   const course = courseId ? { courseId } : {};
   const [eligible, [funnel]] = await Promise.all([
-    blockedEmails().then((blocked) => Inscription.countDocuments({ ...course, ...eligibleFilter(now, blocked) })),
+    blockedEmails().then((blocked) => Inscription.countDocuments({ ...course, ...eligibleFilter(now, blocked) }).collation(SAME_EMAIL)),
     Inscription.aggregate<Omit<RequestSummary, 'eligible'>>([
       { $match: { ...course, 'reviewRequest.status': { $exists: true } } },
       {
@@ -334,8 +342,8 @@ export const listRequests = async ({ status, courseId, page, limit }: RequestLis
         : { 'reviewRequest.status': status };
   const filter = { ...byStatus, ...(courseId ? { courseId } : {}) };
   const [rows, total] = await Promise.all([
-    Inscription.find(filter).select(ROW_FIELDS).sort({ paymentDate: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean<RowSource[]>(),
-    Inscription.countDocuments(filter),
+    Inscription.find(filter).collation(SAME_EMAIL).select(ROW_FIELDS).sort({ paymentDate: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean<RowSource[]>(),
+    Inscription.countDocuments(filter).collation(SAME_EMAIL),
   ]);
   return { items: rows.map(toRow), total };
 };
