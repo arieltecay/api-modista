@@ -172,6 +172,17 @@ test('an email that opted out or bounced is never asked again, for any course', 
   assert.equal(sent.length, 0);
 });
 
+test('the same email written with other capitals is the same person (old inscriptions were not lowercased)', async () => {
+  await paid({ email: 'Ana@Example.com', courseId: 'a', reviewRequest: { status: 'opted_out' } });
+  await paid({ email: 'ana@example.com', courseId: 'b' });
+  await paid({ email: 'beto@example.com', courseId: 'a' });
+  await paid({ email: 'Beto@Example.com', courseId: 'b' });
+  const { sent, send } = recorder();
+
+  await runReviewRequestBatch({ now: NOW, limit: 50, send });
+  assert.deepEqual(sent.map(({ to }) => to.toLowerCase()), ['beto@example.com'], 'opt-out honored and one email per day');
+});
+
 // ---- reminder ----
 
 test('one reminder 7 days later only if the link was not opened; never a second one', async () => {
@@ -269,6 +280,12 @@ test('a failed manual resend never makes the cron send the first email again', a
   const { sent, send } = recorder();
   for (const days of [1, 2, 8]) await runReviewRequestBatch({ now: new Date(NOW.getTime() + days * DAY), limit: 10, send });
   assert.equal(sent.length, 0);
+});
+
+test('manual send refuses an opted-out email written with other capitals', async () => {
+  await paid({ email: 'ANA@example.com', courseId: 'a', reviewRequest: { status: 'bounced' } });
+  const other = await paid({ email: 'ana@example.com', courseId: 'b' });
+  assert.deepEqual(await sendReviewRequestNow(String(other._id), 'a', { now: NOW, send: recorder().send }), { ok: false, reason: 'not_allowed' });
 });
 
 // ---- opt-out and provider events ----
