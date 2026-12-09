@@ -21,10 +21,10 @@ const MANUAL_FAILURE = {
 
 const NOT_CONFIGURED = { success: false, message: 'El mail de campañas (Brevo) no está configurado' };
 
+/** Constant-time comparison of digests: equal length always, whatever bytes come in. */
+const digest = (value: string) => crypto.createHash('sha256').update(value).digest();
 const sameSecret = (given: unknown, expected: string): boolean =>
-  typeof given === 'string' &&
-  given.length === expected.length &&
-  crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+  typeof given === 'string' && crypto.timingSafeEqual(digest(given), digest(expected));
 
 export const createReviewRequestsController = ({ send, isConfigured }: ReviewRequestDeps) => ({
   /** Admin: the funnel of the "Envíos de mails" tab and whether sending is possible at all. */

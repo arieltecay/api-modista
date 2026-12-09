@@ -118,15 +118,47 @@ test('the limit caps each run', async () => {
   assert.equal(sent.length, 3);
 });
 
-test('a failed send is marked failed and never retried automatically', async () => {
+test('a failed send is retried on later days, three attempts in total', async () => {
   const inscription = await paid();
+  const failing = recorder(true).send;
 
-  assert.deepEqual(await runReviewRequestBatch({ now: NOW, limit: 50, send: recorder(true).send }), { sent: 0, reminders: 0, failed: 1 });
+  assert.deepEqual(await runReviewRequestBatch({ now: NOW, limit: 50, send: failing }), { sent: 0, reminders: 0, failed: 1 });
   assert.equal((await requestOf(inscription._id))?.status, 'failed');
+  // Same day: no retry.
+  assert.equal((await runReviewRequestBatch({ now: new Date(NOW.getTime() + 60 * 60 * 1000), limit: 50, send: failing })).failed, 0);
+  await runReviewRequestBatch({ now: new Date(NOW.getTime() + DAY), limit: 50, send: failing });
+  await runReviewRequestBatch({ now: new Date(NOW.getTime() + 2 * DAY), limit: 50, send: failing });
+  assert.equal((await requestOf(inscription._id))?.attempts, 3);
 
   const { sent, send } = recorder();
-  await runReviewRequestBatch({ now: new Date(NOW.getTime() + DAY), limit: 50, send });
+  await runReviewRequestBatch({ now: new Date(NOW.getTime() + 3 * DAY), limit: 50, send });
   assert.equal(sent.length, 0);
+});
+
+test('a run stops after 5 failures in a row (bad credentials, provider down)', async () => {
+  for (let i = 0; i < 8; i += 1) await paid();
+  assert.equal((await runReviewRequestBatch({ now: NOW, limit: 50, send: recorder(true).send })).failed, 5);
+  assert.equal(await Inscription.countDocuments({ 'reviewRequest.status': { $exists: false } }), 3);
+});
+
+test('a send left in "sending" by a crash is taken again by a later run', async () => {
+  const stuck = await paid({ reviewRequest: { status: 'sending', claimedAt: new Date(NOW.getTime() - 60 * 60 * 1000), attempts: 1 } });
+  const fresh = await paid({ reviewRequest: { status: 'sending', claimedAt: new Date(NOW.getTime() - 60 * 1000), attempts: 1 } });
+  const { sent, send } = recorder();
+
+  await runReviewRequestBatch({ now: NOW, limit: 50, send });
+  assert.deepEqual(sent.map((email) => email.inscriptionId), [String(stuck._id)]);
+  assert.equal((await requestOf(fresh._id))?.status, 'sending');
+});
+
+test('a bounce or opt-out that arrives while sending is not overwritten', async () => {
+  const inscription = await paid();
+  const send: ReviewRequestSender = async (email) => {
+    await applyEmailEvents([{ inscriptionId: email.inscriptionId, type: 'opted_out', at: NOW }]);
+  };
+
+  await runReviewRequestBatch({ now: NOW, limit: 50, send });
+  assert.equal((await requestOf(inscription._id))?.status, 'opted_out');
 });
 
 test('an email that opted out or bounced is never asked again, for any course', async () => {
@@ -188,6 +220,15 @@ test('the admin can send one by hand, even recent or without access tracking, an
   // A manual send blocks the automatic one.
   await runReviewRequestBatch({ now: new Date(NOW.getTime() + 10 * DAY), limit: 50, send });
   assert.equal(sent.filter((email) => email.kind === 'first').length, 1);
+});
+
+test('manual send refuses an email that opted out or bounced on another course', async () => {
+  await paid({ email: 'ana@example.com', courseId: 'a', reviewRequest: { status: 'opted_out' } });
+  const other = await paid({ email: 'ana@example.com', courseId: 'b' });
+  const { sent, send } = recorder();
+
+  assert.deepEqual(await sendReviewRequestNow(String(other._id), 'a', { now: NOW, send }), { ok: false, reason: 'not_allowed' });
+  assert.equal(sent.length, 0);
 });
 
 test('manual send refuses unpaid, opted-out, reviewed or unknown inscriptions', async () => {

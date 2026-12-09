@@ -8,5 +8,9 @@ export const MAX_PURCHASE_AGE_DAYS = 365;
 export const ONE_EMAIL_PER_HOURS = 20;
 /** A send still `sending` after this long is treated as stuck and can be retried by hand. */
 export const STUCK_SENDING_MINUTES = 15;
-/** Emails per cron run (Brevo's free plan allows 300 a day). */
-export const CRON_BATCH_LIMIT = 100;
+/** Emails per cron run: small enough to finish well inside the function timeout. */
+export const CRON_BATCH_LIMIT = 40;
+/** Automatic attempts of the first request (failed or stuck sends are retried on later days). */
+export const MAX_ATTEMPTS = 3;
+/** A run stops after this many failures in a row: bad credentials or the provider down. */
+export const MAX_CONSECUTIVE_FAILURES = 5;

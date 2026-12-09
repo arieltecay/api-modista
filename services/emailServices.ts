@@ -52,6 +52,7 @@ const getCampaignTransport = (): nodemailer.Transporter => {
   }
   campaignTransporter ??= nodemailer.createTransport({
     host: process.env.CAMPAIGN_SMTP_HOST,
+    pool: true, // un lote reutiliza la conexión en vez de abrir una por mail
     port: Number(process.env.CAMPAIGN_SMTP_PORT ?? 587),
     secure: process.env.CAMPAIGN_SMTP_PORT === '465',
     auth: { user: process.env.CAMPAIGN_SMTP_USER, pass: process.env.CAMPAIGN_SMTP_PASS },

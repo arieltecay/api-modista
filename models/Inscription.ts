@@ -73,6 +73,8 @@ export interface IReviewRequest {
   token?: string;
   /** Cuándo un envío reservó la inscripción (`sending`); sirve para liberar un envío trabado. */
   claimedAt?: Date;
+  /** Envíos intentados del primer pedido (el automático reintenta hasta 3). */
+  attempts?: number;
   /** Email de la admin si el envío fue manual. */
   sentBy?: string;
   sentAt?: Date;
@@ -270,6 +272,7 @@ const InscriptionSchema = new Schema<IInscription>({
     status: { type: String, enum: ['sending', 'sent', 'failed', 'bounced', 'opted_out'] },
     token: { type: String, select: false },
     claimedAt: { type: Date },
+    attempts: { type: Number },
     sentBy: { type: String },
     sentAt: { type: Date },
     deliveredAt: { type: Date },

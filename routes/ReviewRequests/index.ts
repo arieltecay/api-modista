@@ -2,10 +2,10 @@ import { Router } from 'express';
 import { createReviewRequestsController } from '../../controllers/ReviewRequests/index.js';
 import type { ReviewRequestDeps } from '../../controllers/ReviewRequests/types.js';
 import { authenticateToken, requireAdmin } from '../../middleware/authMiddleware.js';
-import { isCampaignEmailConfigured } from '../../services/emailServices.js';
+import { isReviewRequestsEnabled } from '../../services/ReviewRequests/enabled.js';
 import { sendReviewRequestEmail } from '../../services/ReviewRequests/mail.js';
 
-const defaultDeps: ReviewRequestDeps = { send: sendReviewRequestEmail, isConfigured: isCampaignEmailConfigured };
+const defaultDeps: ReviewRequestDeps = { send: sendReviewRequestEmail, isConfigured: isReviewRequestsEnabled };
 
 /** `/api/review-requests`: Brevo webhook (secret in the query) and the admin "Envíos de mails" tab. */
 export const createReviewRequestsRouter = (deps: ReviewRequestDeps = defaultDeps): Router => {

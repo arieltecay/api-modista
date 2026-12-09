@@ -128,11 +128,13 @@ app.use((err, req, res, next) => {
         method: req.method,
         // El token de una factura pública es su llave: nunca a los logs.
         url: req.originalUrl.replace(/[a-f0-9]{64}/g, '[token]'),
-        query: req.query,
+        // El secreto del webhook de Brevo viaja en la query: nunca a los logs.
+        query: req.query?.secret ? { ...req.query, secret: '[redacted]' } : req.query,
         // Evitamos loguear bodies extremadamente pesados o sensibles si fuera necesario, 
         // pero para debugging de 4xx/5xx es vital.
         // El motivo de una nota de crédito es texto libre interno: no se loguea.
-        body: req.method !== 'GET' && !req.originalUrl.includes('/credit-note') ? req.body : undefined,
+        // Los eventos de Brevo traen el mail de cada destinataria: tampoco se loguean.
+        body: req.method !== 'GET' && !req.originalUrl.includes('/credit-note') && !req.originalUrl.includes('/email-events') ? req.body : undefined,
         stack: err.stack
     };
 

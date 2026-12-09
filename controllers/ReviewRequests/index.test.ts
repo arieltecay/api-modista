@@ -128,6 +128,8 @@ test('the email webhook needs its secret and applies the events', async () => {
 
   assert.equal((await server.post('/api/review-requests/email-events', payload)).status, 401);
   assert.equal((await server.post('/api/review-requests/email-events?secret=wrong', payload)).status, 401);
+  // Same number of characters, different number of bytes: still a plain 401, never a 500.
+  assert.equal((await server.post(`/api/review-requests/email-events?secret=${encodeURIComponent('hook-secrét')}`, payload)).status, 401);
   const response = await server.post('/api/review-requests/email-events?secret=hook-secret', payload);
   assert.equal(response.status, 200);
   assert.ok((await Inscription.findById(inscription._id).lean())?.reviewRequest?.openedAt);
