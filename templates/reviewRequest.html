@@ -4,70 +4,47 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      margin: 0;
-      padding: 40px;
-      background-color: #f4f4f4;
-    }
-
-    .container {
-      max-width: 600px;
-      margin: 0 auto;
-      background-color: #ffffff;
-      padding: 30px;
-      border-radius: 8px;
-      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-    }
-
-    h1 {
-      color: #8a2be2;
-      font-size: 24px;
-    }
-
-    p {
-      line-height: 1.6;
-      color: #333;
-    }
-
-    strong {
-      color: #555;
-    }
-
-    .footer {
-      margin-top: 30px;
-      text-align: center;
-      font-size: 12px;
-      color: #777;
-    }
-  </style>
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>Contanos cómo te fue</title>
 </head>
 
-<body>
-  <div class="container">
-    <h1>{{heading}}</h1>
-    <p>
-      Hola {{name}},
-    </p>
-    <p>
-      {{intro}} <strong>"{{courseTitle}}"</strong>. ¿Nos contás cómo te fue? Son 30 segundos: elegís de 1 a 5 estrellas y, si querés, dejás un comentario.
-    </p>
-    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 24px 0;">
-      <tr>
-        <td align="center" bgcolor="#5b21b6" style="background-color: #5b21b6; border-radius: 8px;">
-          <a href="{{reviewUrl}}" target="_blank" style="display: inline-block; padding: 16px 32px; font-family: Arial, Helvetica, sans-serif; font-size: 18px; font-weight: bold; line-height: 1; color: #ffffff !important; text-decoration: none; border-radius: 8px;"><span style="color: #ffffff;">Dejar mi reseña &rarr;</span></a>
-        </td>
-      </tr>
-    </table>
-    <p>
-      Tu opinión ayuda a otras personas a animarse a aprender. Publicamos solo tu nombre y la inicial de tu apellido.
-    </p>
-    <div class="footer">
-      &copy; {{year}} Modista App<br>
-      <a href="{{unsubscribeUrl}}" style="color: #777;">No quiero recibir más pedidos de reseña</a>
-    </div>
-  </div>
+<body style="margin: 0; padding: 0; background-color: #f7f3ec;">
+  <!-- Preheader: the line the inbox shows next to the subject. -->
+  <div style="display: none; max-height: 0; overflow: hidden; opacity: 0;">Tu opinión se publica en Modista App y ayuda a otras personas a decidirse.&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f7f3ec;">
+    <tr>
+      <td align="center" style="padding: 32px 16px;">
+        <!--[if mso]><table role="presentation" width="560" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 560px;">
+          <tr>
+            <td align="center" style="padding-bottom: 16px; font-family: Georgia, 'Times New Roman', serif; font-size: 20px; font-weight: bold; color: #4a5d4f;">Modista App</td>
+          </tr>
+          <tr>
+            <td style="background-color: #ffffff; border-radius: 16px; padding: 32px 28px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.6; color: #2b2b2b;">
+              <p style="margin: 0 0 16px;">Hola {{name}}:</p>
+              <p style="margin: 0 0 16px;">Soy <strong>{{signature}}</strong>, de Modista App. {{intro}}</p>
+              <p style="margin: 0 0 24px;"><strong>Publicamos tu reseña en la página del curso</strong>, para que quienes están pensando en anotarse sepan qué esperar, contado por alguien que ya lo hizo.</p>
+              <p style="margin: 0 0 8px; text-align: center; font-family: Georgia, 'Times New Roman', serif; font-size: 20px; font-weight: bold;">¿Cuántas estrellas le pondrías?</p>
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin: 0 auto;">
+                <tr>{{stars}}</tr>
+              </table>
+              <p style="margin: 8px 0 24px; text-align: center; font-size: 13px; color: #777777;">Tocá una estrella para empezar · <a href="{{reviewUrl}}" target="_blank" style="color: #777777;">o entrá acá</a></p>
+              <p style="margin: 0 0 24px;">Te lleva menos de un minuto. Mostramos solo tu nombre y la inicial de tu apellido.</p>
+              <p style="margin: 0;">¡Gracias por ser parte!<br><strong>{{signature}}</strong> · Modista App</p>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding-top: 20px; font-family: Arial, Helvetica, sans-serif; font-size: 12px; line-height: 1.6; color: #8a8a8a;">
+              &copy; {{year}} Modista App<br>
+              <a href="{{unsubscribeUrl}}" target="_blank" style="color: #8a8a8a;">No quiero recibir más pedidos de reseña</a>
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+      </td>
+    </tr>
+  </table>
 </body>
 
 </html>
