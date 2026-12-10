@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import routes from './routes/index.js';
+import robotsRoutes from './routes/robots/index.js';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import compression from 'compression';
@@ -48,11 +49,8 @@ app.all(/^\/socket\.io.*/, (req, res) => {
     res.status(204).end();
 });
 
-// Middleware para robots.txt - Mejora reputación ante Meta/Google bots
-app.get('/robots.txt', (req, res) => {
-    res.type('text/plain');
-    res.send("User-agent: *\nDisallow: /api/\nDisallow: /config/\nAllow: /");
-});
+// robots.txt: deja a Google leer lo público que renderiza la web (ver routes/robots)
+app.use(robotsRoutes);
 
 // Middleware para manejar solicitudes de favicon (cualquier extensión)
 app.get(/^\/favicon\.(ico|png)$/, (req, res) => res.status(204).send());
