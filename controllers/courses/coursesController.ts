@@ -7,6 +7,7 @@ import { CreateCourseBody, GetCoursesQuery, UpdateCourseBody } from './types.js'
 import { cache } from '../../utils/cache.js';
 import { Document } from 'mongoose';
 import { trackCourseViewServerSide } from '../../services/courses/courseTrackingService.js';
+import { PUBLIC_COURSE_LIST_PROJECTION, toPublicCourse } from '../../services/courses/publicCourse/index.js';
 import { buildTrackingContextFromRequest } from '../../utils/trackingContext.js';
 
 // Tipo para documentos planos retornados por .lean() en Mongoose 8
@@ -24,9 +25,8 @@ export const getCourses = async (req: Request, res: Response): Promise<void> => 
       return;
     }
 
-    // Obtener cursos activos, excluyendo longDescription para reducir payload
+    // Cursos activos, sin longDescription (payload) ni coursePaid (link del contenido pago)
     const query = { status: { $ne: 'inactive' } };
-    const projection = '-longDescription -__v -lastMonthlyClosureDate -currentPaymentCycleStartDate';
 
     let courses: CourseLean[];
     if (limit) {
@@ -35,7 +35,7 @@ export const getCourses = async (req: Request, res: Response): Promise<void> => 
       const skip = (pageNum - 1) * limitNum;
       
       courses = await Course.find(query)
-        .select(projection)
+        .select(PUBLIC_COURSE_LIST_PROJECTION)
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limitNum)
@@ -43,7 +43,7 @@ export const getCourses = async (req: Request, res: Response): Promise<void> => 
     } else {
       // Si no hay límite, establecer uno máximo razonable para proteger el servidor (ej. 100)
       courses = await Course.find(query)
-        .select(projection)
+        .select(PUBLIC_COURSE_LIST_PROJECTION)
         .sort({ createdAt: -1 })
         .limit(100)
         .lean() as CourseLean[];
@@ -95,7 +95,7 @@ export const getCourseById = async (req: Request<{ id: string }>, res: Response)
     }
 
     const courseData = {
-      ...course,
+      ...toPublicCourse(course),
       id: course.uuid,
       courseId: course._id?.toString(),
     };
