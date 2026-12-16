@@ -1,13 +1,13 @@
 import express from 'express';
 import CarouselController from '../../controllers/carousel/carousel-controller.js';
 import { authenticateToken, requireAdmin } from '../../middleware/authMiddleware.js';
-import { publicCache } from '../../middleware/publicCache.js';
+import { homeCache } from '../../middleware/homeCache/index.js';
 
 const router = express.Router();
 
 // Public routes
-// SWR corto: una slide vencida o quitada deja la home en ~2,5 min (memoria 60 s + CDN 60 s + 30 s).
-router.get('/active', publicCache(60, 30), CarouselController.getActiveSlides);
+// Una slide vencida o quitada puede seguir en la home ~36 min (memoria 60 s + CDN 30 min + 5 min).
+router.get('/active', homeCache, CarouselController.getActiveSlides);
 
 // Protected admin routes
 router.get('/', authenticateToken, requireAdmin, CarouselController.getAllSlides);

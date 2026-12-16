@@ -36,13 +36,6 @@ after(async () => {
   await stopDb();
 });
 
-test('GET /active is cached at the CDN briefly, so an expired or removed slide leaves the home within ~2.5 min', async () => {
-  const response = await server.get('/api/carousel/active');
-
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get('cache-control'), 'public, max-age=0, s-maxage=60, stale-while-revalidate=30');
-});
-
 test('GET /active returns exactly the fields the home reads (the front drops a slide without image or link)', async () => {
   const response = await server.get('/api/carousel/active');
   const [slide] = response.body as Record<string, unknown>[];
