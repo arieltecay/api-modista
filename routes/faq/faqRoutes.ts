@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import * as faqController from '../../controllers/faq/faqController.js';
 import { authenticateToken, requireAdmin } from '../../middleware/authMiddleware.js';
-import { publicCache } from '../../middleware/publicCache.js';
+import { homeCache } from '../../middleware/homeCache/index.js';
 
 const router = Router();
 
 // Public routes (GET puro, cacheable en borde)
-router.get('/active', publicCache(), faqController.getActiveFAQs);
+router.get('/active', homeCache, faqController.getActiveFAQs);
 
 // Protected routes (Admin)
 router.get('/', authenticateToken, faqController.getAllFAQs);

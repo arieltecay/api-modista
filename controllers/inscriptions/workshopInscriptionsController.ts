@@ -5,7 +5,6 @@ import Course from '../../models/Course.js';
 import { logError } from '../../services/logger.js';
 import { GetInscriptionsQuery, ExportInscriptionsQuery } from './types.js';
 import mongoose from 'mongoose';
-import ExcelJS from 'exceljs';
 import { sendEmail } from '../../services/emailServices.js';
 import { releaseSeat } from '../../services/Coupons/reservation.js';
 
@@ -113,6 +112,8 @@ export const exportWorkshopInscriptions = async (req: Request<{ workshopId: stri
 
     const inscriptions = await Inscription.find(queryFilter).populate('turnoId').sort({ fechaInscripcion: -1 });
 
+    // Se carga acá y no al arrancar: solo la usa este export.
+    const { default: ExcelJS } = await import('exceljs');
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Inscripciones Taller');
 

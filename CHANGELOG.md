@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Menos CPU en Vercel: las listas de la home (cursos, FAQ, testimonios, carrusel) quedan 30 min en el CDN y Excel y geolocalización se cargan solo al usarse. Un cambio del admin puede tardar hasta ~40 min en verse, y un curso nuevo hasta ~45 min en tener vista previa en WhatsApp o Facebook. (perf/cold-start-cpu)
 - Los endpoints públicos de cursos (lista, detalle y landing) ya no devuelven `coursePaid`, el link del contenido pago. (fix/hide-course-paid-link)
 - `robots.txt` deja a Google leer las lecturas públicas que usa la web (cursos, landings, carrusel, FAQ, testimonios, turnos, tarifario): las páginas de curso ya no salen como Soft 404. (fix/robots-allow-public-reads)
 - Mail de pedido de reseña más humano: firma de Mica, asunto con nombre y curso, estrellas que abren la reseña ya puntuada y aclara que se publica para ayudar a otras personas. (feat/review-email-human)

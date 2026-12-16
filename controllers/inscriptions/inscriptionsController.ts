@@ -9,7 +9,6 @@ import type { EnrollmentEndpoint } from '../../services/EnrollmentLogs/types.js'
 import type { EnrollmentOutcome } from './types.js';
 import { sendDepositEmail } from '../../services/emailServices.js';
 import { sendWhatsAppTemplate } from '../../services/whatsapp-official-service.js';
-import ExcelJS from 'exceljs';
 import { CreateInscriptionBody, CreateLandingInscriptionBody, ExportInscriptionsQuery, GetInscriptionsQuery, UpdateDepositBody, UpdatePaymentStatusBody } from './types.js';
 import { resolveCourseIdentifier } from '../courses/helper.js';
 import { getEffectiveStartDate } from '../../utils/dateUtils.js';
@@ -341,6 +340,8 @@ export const exportInscriptions = async (req: Request<{}, {}, {}, ExportInscript
 
     const inscriptions = await Inscription.find(queryFilter).sort({ fechaInscripcion: -1 });
 
+    // Se carga acá y no al arrancar: solo la usa este export.
+    const { default: ExcelJS } = await import('exceljs');
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Inscripciones');
 
