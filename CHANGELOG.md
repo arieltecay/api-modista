@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Los endpoints públicos de cursos (lista, detalle y landing) ya no devuelven `coursePaid`, el link del contenido pago. (fix/hide-course-paid-link)
 - `robots.txt` deja a Google leer las lecturas públicas que usa la web (cursos, landings, carrusel, FAQ, testimonios, turnos, tarifario): las páginas de curso ya no salen como Soft 404. (fix/robots-allow-public-reads)
 - Mail de pedido de reseña más humano: firma de Mica, asunto con nombre y curso, estrellas que abren la reseña ya puntuada y aclara que se publica para ayudar a otras personas. (feat/review-email-human)
 - Pedidos de reseña: una baja o un rebote frenan el mismo email aunque esté escrito con otras mayúsculas, y el límite de un mail por día también. (fix/review-emails-case-insensitive)
