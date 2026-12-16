@@ -3,6 +3,7 @@ import LandingPage, { ILandingPage } from '../../models/LandingPage.js';
 import type { ICourse } from '../../models/Course.js';
 import type { ITestimonial } from '../../models/Testimonial.js';
 import { resolveCourseIdentifier } from '../../controllers/courses/helper.js';
+import { toPublicCourse } from '../courses/publicCourse/index.js';
 import { testimonialService } from '../testimonials/testimonial-service.js';
 import { cache } from '../../utils/cache.js';
 
@@ -12,7 +13,8 @@ const COURSE_CACHE_TTL_SECONDS = 300;
 type CourseLean = Omit<ICourse, keyof Document> & { _id: any };
 
 /** Curso normalizado para el frontend: `id` = uuid, `courseId` = _id. */
-type CourseDetail = CourseLean & { id?: string; courseId?: string };
+/** Public course: never `coursePaid` (shared `course_detail_*` cache with `GET /courses/:id`). */
+type CourseDetail = Omit<CourseLean, 'coursePaid'> & { id?: string; courseId?: string };
 
 type LandingPageDocument = HydratedDocument<ILandingPage>;
 
@@ -43,7 +45,7 @@ export const getLandingFull = async (
     const found = await resolveCourseIdentifier(identifier);
     if (!found) return { status: 'course_not_found' };
 
-    course = { ...found, id: found.uuid, courseId: found._id?.toString() };
+    course = { ...toPublicCourse(found), id: found.uuid, courseId: found._id?.toString() };
     cache.set(cacheKey, course, COURSE_CACHE_TTL_SECONDS);
   }
 

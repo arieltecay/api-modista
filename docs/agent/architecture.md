@@ -19,3 +19,4 @@
 
 - `models/Review` (+ `rules.ts`) y `services/Reviews/` (`index.ts` datos, `moderation.ts` puro: marca insultos, links y contactos). `controllers/Reviews` (Zod + HTTP) y `routes/Reviews` (`/api/reviews`). El pedido de reseña vive en `Inscription.reviewRequest`.
 - `services/ReviewRequests/` pide reseñas por mail: `index.ts` (lote con reserva atómica, envío manual, baja, eventos, resumen), `brevo.ts` (webhook → eventos, puro), `mail.ts` (mensaje y envío), `config.ts`. `routes/ReviewRequests` (`/api/review-requests` y `/api/cron/review-requests`) recibe `send`/`isConfigured`/`isAutoSendEnabled` inyectables. `utils/logRedaction` tapa tokens y `secret` en las URL que loguea `server.js`.
+- `services/courses/publicCourse/`: proyección y `toPublicCourse` para toda respuesta pública de cursos (sin `coursePaid`).
