@@ -2,6 +2,7 @@ import multer from 'multer';
 import { CloudinaryStorage } from 'multer-storage-cloudinary';
 import cloudinary from '../config/cloudinaryConfig.js';
 import { Request } from 'express';
+import { MEDIA_FOLDER } from '../services/MediaLibrary/types.js';
 
 /**
  * Configuración del almacenamiento de Multer para subir archivos a Cloudinary.
@@ -24,7 +25,7 @@ const storage = new CloudinaryStorage({
     transformations.push({ fetch_format: 'auto', quality: 'auto' });
 
     return {
-      folder: 'modista_app',
+      folder: MEDIA_FOLDER,
       allowed_formats: ['jpg', 'png', 'jpeg', 'gif', 'webp'],
       public_id: publicIdBase,
       transformation: transformations,

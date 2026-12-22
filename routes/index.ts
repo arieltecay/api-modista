@@ -20,6 +20,7 @@ import analyticsRoutes from './analytics/analyticsRoutes.js';
 import landingRoutes from './landing/landingRoutes.js';
 import funnelRoutes from './funnel.js';
 import uploadRoutes from './upload/index.js';
+import mediaLibraryRoutes from './MediaLibrary/index.js';
 import cronRoutes from './cron.js';
 import metaDlqRoutes from './admin/meta-dlq.js';
 import privacyRoutes from './privacy/privacyRoutes.js';
@@ -59,6 +60,8 @@ router.use('/diagnostics', diagnosticsRoutes);
 
 // Módulo de Upload (genérico para todos los recursos)
 router.use('/upload', uploadRoutes);
+// Biblioteca de imágenes ya subidas (elegir y borrar a mano)
+router.use('/media', mediaLibraryRoutes);
 
 // Módulos de Usuario y Autenticación
 router.use('/auth', authRoutes);
