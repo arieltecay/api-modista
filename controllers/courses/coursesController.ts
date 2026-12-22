@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import { logError } from '../../services/logger.js';
 import Course, { ICourse } from '../../models/Course.js';
-import cloudinary from '../../config/cloudinaryConfig.js';
 import { generateUniqueUUID, resolveCourseIdentifier } from './helper.js';
 import { CreateCourseBody, GetCoursesQuery, UpdateCourseBody } from './types.js';
 import { cache } from '../../utils/cache.js';
@@ -191,22 +190,8 @@ export const updateCourse = async (req: Request<{ id: string }, {}, UpdateCourse
     let course;
     const filter = (id && id.includes('-')) ? { uuid: id } : { _id: id };
     
-    // Buscar curso actual para manejar cambio de imagen
-    const existingCourse = await Course.findOne(filter);
-    if (!existingCourse) {
-      res.status(404).json({ success: false, message: 'Curso no encontrado' });
-      return;
-    }
-
-    // Si la imagen cambia, borrar la anterior de Cloudinary
-    if (filteredUpdateData.imagePublicId && existingCourse.imagePublicId && filteredUpdateData.imagePublicId !== existingCourse.imagePublicId) {
-      try {
-        await cloudinary.uploader.destroy(existingCourse.imagePublicId);
-      } catch (cloudinaryError) {
-        logError("updateCourse:cloudinary", cloudinaryError instanceof Error ? cloudinaryError : new Error(String(cloudinaryError)));
-      }
-    }
-
+    // La imagen anterior queda en Cloudinary: puede usarla otro curso o el carrusel.
+    // Se borra a mano desde la biblioteca de imágenes (/api/media).
     course = await Course.findOneAndUpdate(filter, filteredUpdateData, { new: true, runValidators: true });
 
     if (!course) {
@@ -247,15 +232,7 @@ export const deleteCourse = async (req: Request<{ id: string }>, res: Response):
       return;
     }
 
-    // Borrar imagen de Cloudinary si existe el publicId
-    if (course.imagePublicId) {
-      try {
-        await cloudinary.uploader.destroy(course.imagePublicId);
-      } catch (cloudinaryError) {
-        logError("deleteCourse:cloudinary", cloudinaryError instanceof Error ? cloudinaryError : new Error(String(cloudinaryError)));
-        // No detenemos el proceso si falla el borrado en Cloudinary
-      }
-    }
+    // La imagen queda en Cloudinary (puede estar compartida); se borra a mano desde /api/media.
 
     // Invalidar caché
     cache.clear();

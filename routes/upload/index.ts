@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import upload from '../../middleware/uploadMiddleware.js';
-import { uploadImage, deleteImage } from '../../controllers/upload/uploadController.js';
+import { uploadImage } from '../../controllers/upload/uploadController.js';
 import { authenticateToken, requireAdmin } from '../../middleware/authMiddleware.js';
 
 const router = Router();
@@ -14,12 +14,6 @@ const router = Router();
  */
 router.post('/', authenticateToken, requireAdmin, upload.single('image'), uploadImage);
 
-/**
- * @route DELETE /api/upload
- * @desc Borra una imagen de Cloudinary usando su publicId.
- * @access Private/Admin
- * @query publicId - El ID público de la imagen en Cloudinary.
- */
-router.delete('/', authenticateToken, requireAdmin, deleteImage);
+// Borrar imágenes: DELETE /api/media (revisa antes que nadie la use).
 
 export default router;
