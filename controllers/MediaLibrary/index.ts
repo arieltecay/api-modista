@@ -3,7 +3,7 @@ import type { DeleteOutcome, MediaLibraryService } from '../../services/MediaLib
 import { deleteQuery, listQuery } from './schemas.js';
 
 const DELETE_FAILURES: Record<Exclude<DeleteOutcome, 'deleted'>, { status: number; message: string }> = {
-  in_use: { status: 409, message: 'La imagen está en uso en un curso, el carrusel o un usuario.' },
+  in_use: { status: 409, message: 'La imagen está en uso (cursos, carrusel, testimonios o la web).' },
   not_found: { status: 404, message: 'La imagen ya no existe en Cloudinary.' },
 };
 

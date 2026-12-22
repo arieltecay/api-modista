@@ -36,7 +36,7 @@ export const cloudinaryStore: ImageStore = {
   },
 
   remove: async (publicId) => {
-    const { result } = (await cloudinary.uploader.destroy(publicId)) as { result: string };
+    const { result } = (await cloudinary.uploader.destroy(publicId, { invalidate: true })) as { result: string };
     return result === 'ok' ? 'deleted' : 'not_found';
   },
 };

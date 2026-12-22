@@ -2,7 +2,7 @@ import { cloudinaryStore } from './cloudinaryStore.js';
 import type { ImageStore, MediaLibraryService } from './types.js';
 import { findImagesInUse } from './usage.js';
 
-/** Biblioteca de imágenes del admin. Nunca borra una imagen que algún curso, slide o usuario usa. */
+/** Biblioteca de imágenes del admin. Nunca borra una imagen en uso (ver `findImagesInUse`). */
 export const createMediaLibraryService = (store: ImageStore = cloudinaryStore): MediaLibraryService => ({
   listImages: async (options) => {
     const [page, inUse] = await Promise.all([store.list(options), findImagesInUse()]);

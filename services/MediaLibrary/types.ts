@@ -1,4 +1,4 @@
-/** Carpeta de Cloudinary donde el admin sube imágenes (`middleware/uploadMiddleware.ts`). */
+/** Carpeta de Cloudinary de la biblioteca; `middleware/uploadMiddleware.ts` sube acá. */
 export const MEDIA_FOLDER = 'modista_app';
 
 export interface ListOptions {
@@ -27,7 +27,7 @@ export interface ImageStore {
 }
 
 export interface MediaImage extends StoredImage {
-  /** Lo usa algún curso, slide del carrusel o usuario: no se puede borrar. */
+  /** En uso según `findImagesInUse` (`usage.ts`): no se puede borrar. */
   inUse: boolean;
 }
 
